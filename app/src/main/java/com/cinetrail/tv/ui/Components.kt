@@ -414,7 +414,8 @@ fun ActionButton(
     selected: Boolean,
     modifier: Modifier = Modifier,
     primary: Boolean = false,
-    leadingPlay: Boolean = false
+    leadingPlay: Boolean = false,
+    dense: Boolean = false
 ) {
     val shape = RoundedCornerShape(14.dp)
     val background by animateColorAsState(
@@ -442,25 +443,25 @@ fun ActionButton(
 
     Row(
         modifier = modifier
-            .height(54.dp)
+            .height(if (dense) 44.dp else 54.dp)
             .clip(shape)
             .background(background)
             .border(borderWidth, border, shape)
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = if (dense) 14.dp else 24.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (leadingPlay) {
-            PlayGlyph(color = foreground, size = 16.dp)
-            Spacer(Modifier.width(11.dp))
+            PlayGlyph(color = foreground, size = if (dense) 13.dp else 16.dp)
+            Spacer(Modifier.width(if (dense) 8.dp else 11.dp))
         }
         Text(
             text = text,
             color = foreground,
             fontFamily = Onest,
             fontWeight = FontWeight.Bold,
-            fontSize = 15.sp,
-            lineHeight = 20.sp,
-            letterSpacing = 0.9.sp,
+            fontSize = if (dense) 13.sp else 15.sp,
+            lineHeight = if (dense) 17.sp else 20.sp,
+            letterSpacing = if (dense) 0.5.sp else 0.9.sp,
             maxLines = 1
         )
     }

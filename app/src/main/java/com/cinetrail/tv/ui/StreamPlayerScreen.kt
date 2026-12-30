@@ -62,12 +62,16 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
@@ -77,6 +81,8 @@ import com.cinetrail.tv.data.AddonSubtitle
 import com.cinetrail.tv.data.PreparedSubtitle
 import com.cinetrail.tv.data.SubtitleFormatException
 import com.cinetrail.tv.data.TorrentPhase
+import com.cinetrail.tv.data.languageDisplayName
+import com.cinetrail.tv.data.resolveLanguageCode
 import com.cinetrail.tv.player.CineRenderersFactory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -84,9 +90,29 @@ import kotlinx.coroutines.launch
 
 private const val P_ACTION_NONE = -1
 private const val P_ACTION_PLAY = 0
-private const val P_ACTION_SUBS = 1
-private const val P_ACTION_BACK = 2
-private const val P_ACTION_COUNT = 3
+private const val P_ACTION_REWIND = 1
+private const val P_ACTION_FORWARD = 2
+private const val P_ACTION_VOL_DOWN = 3
+private const val P_ACTION_VOL_UP = 4
+private const val P_ACTION_AUDIO = 5
+private const val P_ACTION_SUBS = 6
+private const val P_ACTION_SPEED = 7
+private const val P_ACTION_BACK = 8
+private const val P_ACTION_MUTE = 9
+
+private const val SEEK_STEP_MS = 10_000L
+private const val VOLUME_STEP = 0.1f
+
+private data class AudioTrackOption(
+    val groupIndex: Int,
+    val trackIndex: Int,
+    val label: String,
+    val shortLabel: String,
+    val selected: Boolean,
+    val signature: String
+)
+
+private val PLAYBACK_SPEEDS = listOf(0.75f, 1f, 1.25f, 1.5f, 2f)
 
 @Composable
 fun StreamPlayerScreen(
@@ -114,17 +140,29 @@ fun StreamPlayerScreen(
         DefaultHttpDataSource.Factory()
             .setDefaultRequestProperties(headers)
             .setAllowCrossProtocolRedirects(true)
-            // Torrent streams can pause between pieces while peers are found, so give the local
-            // 127.0.0.1 HTTP server generous connect/read budgets. Direct addon URLs stay snappy.
-            .setConnectTimeoutMs(if (isTorrent) 180_000 else 15_000)
-            .setReadTimeoutMs(if (isTorrent) 180_000 else 30_000)
+            // P2P streams can pause for a long time while peers are slow or reconnect. The local
+            // 127.0.0.1 server keeps the socket open and resumes when data arrives, so the player
+            // must never give up early with an IO timeout - it just keeps buffering. Direct addon
+            // URLs stay snappy.
+            .setConnectTimeoutMs(if (isTorrent) 30_000 else 15_000)
+            .setReadTimeoutMs(if (isTorrent) 12 * 60 * 60 * 1000 else 30_000)
     }
     val mediaSourceFactory = remember(dataSourceFactory) {
         DefaultMediaSourceFactory(context).setDataSourceFactory(dataSourceFactory)
     }
+    val loadControl = remember {
+        // Start playback as soon as a small buffer is ready and resume quickly after a stall,
+        // while still buffering up to a minute ahead on healthy torrent swarms.
+        DefaultLoadControl.Builder()
+            // Start as soon as ~1.5 s is buffered, keep up to a minute ahead, and after a P2P
+            // stall wait for a slightly larger cushion before resuming so it doesn't stutter.
+            .setBufferDurationsMs(15_000, 60_000, 1_500, 4_000)
+            .build()
+    }
     val exo = remember {
         ExoPlayer.Builder(context, renderersFactory)
             .setMediaSourceFactory(mediaSourceFactory)
+            .setLoadControl(loadControl)
             .build()
             .apply {
                 setWakeMode(C.WAKE_MODE_LOCAL)
@@ -141,6 +179,7 @@ fun StreamPlayerScreen(
     var positionMs by remember { mutableLongStateOf(0L) }
     var durationMs by remember { mutableLongStateOf(0L) }
     var reloadNonce by remember { mutableIntStateOf(0) }
+    var autoRetryCount by remember { mutableIntStateOf(0) }
 
     var overlayVisible by remember { mutableStateOf(true) }
     var focusedAction by remember { mutableIntStateOf(P_ACTION_NONE) }
@@ -156,6 +195,31 @@ fun StreamPlayerScreen(
     var preparedSubtitle by remember { mutableStateOf<PreparedSubtitle?>(null) }
     var subtitlePanelVisible by remember { mutableStateOf(false) }
     var subtitlePanelIndex by remember { mutableIntStateOf(0) }
+
+    var audioOptions by remember { mutableStateOf<List<AudioTrackOption>>(emptyList()) }
+    var audioAuto by remember { mutableStateOf(true) }
+    var selectedAudioSignature by remember { mutableStateOf<String?>(null) }
+    var audioPanelVisible by remember { mutableStateOf(false) }
+    var audioPanelIndex by remember { mutableIntStateOf(0) }
+    var volume by remember { mutableFloatStateOf(1f) }
+    var muted by remember { mutableStateOf(false) }
+    var muteRestoreVolume by remember { mutableFloatStateOf(1f) }
+    var speed by remember { mutableFloatStateOf(1f) }
+
+    // Full Stremio-style control set: seek, play/pause, volume, mute, audio tracks, subtitles, speed.
+    val availableActions: List<Int> = buildList {
+        if (!request.isLive) add(P_ACTION_REWIND)
+        add(P_ACTION_PLAY)
+        if (!request.isLive) add(P_ACTION_FORWARD)
+        add(P_ACTION_VOL_DOWN)
+        add(P_ACTION_VOL_UP)
+        add(P_ACTION_MUTE)
+        add(P_ACTION_AUDIO)
+        if (!request.isLive) add(P_ACTION_SUBS)
+        if (!request.isLive) add(P_ACTION_SPEED)
+        add(P_ACTION_BACK)
+    }
+    val selectedAudioShort: String? = audioOptions.firstOrNull { it.selected }?.shortLabel
 
     val rootFocus = remember { FocusRequester() }
     val subtitleListState = rememberLazyListState()
@@ -182,10 +246,16 @@ fun StreamPlayerScreen(
         playbackError != null -> {
             val code = playbackError.orEmpty()
             val codecProblem = code.contains("DECOD", ignoreCase = true) || code.contains("FORMAT", ignoreCase = true)
+            val connectionProblem = code.contains("IO_", ignoreCase = true) || code.contains("TIMEOUT", ignoreCase = true)
             if (codecProblem) {
                 s.t(
                     "Устройството не поддържа видео кодека на този поток (най-често HEVC/x265 10-bit или AV1). Върни се със BACK и избери поток с H.264 / x264.",
                     "This device cannot decode the video codec of this stream (usually HEVC/x265 10-bit or AV1). Go BACK and pick an H.264 / x264 stream."
+                )
+            } else if (connectionProblem && isTorrent) {
+                s.t(
+                    "Връзката с торент потока прекъсна (няма данни от пиърите). Натисни OK за нов опит или BACK за друг източник.",
+                    "The torrent stream connection dropped (no data from peers). Press OK to retry or BACK for another source."
                 )
             } else {
                 s.t(
@@ -200,6 +270,17 @@ fun StreamPlayerScreen(
 
     // ------------------------------------------------------------------ torrent lifecycle
     LaunchedEffect(requestKey) {
+        autoRetryCount = 0
+        audioOptions = emptyList()
+        audioAuto = true
+        selectedAudioSignature = null
+        audioPanelVisible = false
+        subtitlePanelVisible = false
+        speed = 1f
+        exo.setPlaybackSpeed(1f)
+        exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
+            .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+            .build()
         if (isTorrent) {
             torrentStarted = false
             viewModel.startTorrent(request.stream)
@@ -287,7 +368,70 @@ fun StreamPlayerScreen(
                 isPlaying = playing
             }
 
+            override fun onTracksChanged(tracks: Tracks) {
+                val options = ArrayList<AudioTrackOption>()
+                var audioGroupIndex = 0
+                tracks.groups.forEach { group ->
+                    if (group.type == C.TRACK_TYPE_AUDIO) {
+                        for (ti in 0 until group.length) {
+                            val format = group.getTrackFormat(ti)
+                            options.add(
+                                AudioTrackOption(
+                                    groupIndex = audioGroupIndex,
+                                    trackIndex = ti,
+                                    label = audioTrackLabel(format, options.size),
+                                    shortLabel = audioTrackShortLabel(format, options.size),
+                                    selected = group.isTrackSelected(ti),
+                                    signature = "${format.language}|${format.sampleMimeType}|${format.label}|${format.channelCount}|$ti|${options.size}"
+                                )
+                            )
+                        }
+                        audioGroupIndex++
+                    }
+                }
+                audioOptions = options
+                // Re-apply the chosen audio track after a silent reconnect / seek if the player
+                // fell back to the automatic selection.
+                if (!audioAuto) {
+                    val wanted = selectedAudioSignature
+                    val match = options.firstOrNull { it.signature == wanted }
+                    if (match != null && !match.selected) {
+                        val groups = exo.currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+                        groups.getOrNull(match.groupIndex)?.let { g ->
+                            exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
+                                .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
+                                .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, match.trackIndex))
+                                .build()
+                        }
+                    }
+                }
+            }
+
             override fun onPlayerError(error: PlaybackException) {
+                val codecProblem = error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED ||
+                    error.errorCode == PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED ||
+                    error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED ||
+                    error.errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES ||
+                    error.errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED ||
+                    error.errorCodeName.contains("DECOD", ignoreCase = true) ||
+                    error.errorCodeName.contains("FORMAT", ignoreCase = true)
+                if (isTorrent && !codecProblem) {
+                    // P2P stream hiccup (peer drop, temporary stall, corrupted read while a piece
+                    // was still being flushed): never stop with an error screen - transparently
+                    // reconnect the local stream and keep the buffering indicator until data flows.
+                    autoRetryCount++
+                    playbackError = null
+                    scope.launch {
+                        val waitMs = when {
+                            autoRetryCount <= 3 -> 500L
+                            autoRetryCount <= 8 -> 1_500L
+                            else -> 3_000L
+                        }
+                        delay(waitMs)
+                        reloadNonce++
+                    }
+                    return
+                }
                 playbackError = error.errorCodeName
                 overlayVisible = true
                 focusedAction = P_ACTION_NONE
@@ -337,8 +481,8 @@ fun StreamPlayerScreen(
         durationMs = 0L
     }
 
-    LaunchedEffect(overlayVisible, focusedAction, interactionTick, subtitlePanelVisible, fatalError) {
-        if (overlayVisible && focusedAction == P_ACTION_NONE && !subtitlePanelVisible && fatalError == null) {
+    LaunchedEffect(overlayVisible, focusedAction, interactionTick, subtitlePanelVisible, audioPanelVisible, fatalError) {
+        if (overlayVisible && focusedAction == P_ACTION_NONE && !subtitlePanelVisible && !audioPanelVisible && fatalError == null) {
             delay(8000L)
             overlayVisible = false
         }
@@ -386,8 +530,85 @@ fun StreamPlayerScreen(
         if (knownDuration > 0L) target = target.coerceAtMost((knownDuration - 400L).coerceAtLeast(0L))
         exo.seekTo(target)
         positionMs = target
-        focusedAction = P_ACTION_NONE
+        // Keep the current button focused so repeated presses seek again immediately.
         showOverlay()
+    }
+
+    fun adjustVolume(delta: Float) {
+        val next = (volume + delta).coerceIn(0f, 1f)
+        volume = next
+        muted = next <= 0.001f
+        if (!muted) muteRestoreVolume = next
+        exo.volume = next
+        notice = s.t("Звук: ${(next * 100).toInt()}%", "Volume: ${(next * 100).toInt()}%")
+        showOverlay()
+    }
+
+    fun toggleMute() {
+        if (muted || volume <= 0.001f) {
+            val restore = muteRestoreVolume.coerceIn(0.1f, 1f)
+            volume = restore
+            muted = false
+            exo.volume = restore
+            notice = s.t("Звук: ${(restore * 100).toInt()}%", "Volume: ${(restore * 100).toInt()}%")
+        } else {
+            muteRestoreVolume = volume
+            volume = 0f
+            muted = true
+            exo.volume = 0f
+            notice = s.t("Звукът е изключен", "Muted")
+        }
+        showOverlay()
+    }
+
+    fun cycleSpeed() {
+        if (request.isLive) return
+        val idx = PLAYBACK_SPEEDS.indexOfFirst { kotlin.math.abs(it - speed) < 0.01f }.coerceAtLeast(0)
+        val next = PLAYBACK_SPEEDS[(idx + 1) % PLAYBACK_SPEEDS.size]
+        speed = next
+        exo.setPlaybackSpeed(next)
+        notice = s.t("Скорост: ${formatSpeedFactor(next)}", "Speed: ${formatSpeedFactor(next)}")
+        showOverlay()
+    }
+
+    fun openAudioPanel() {
+        if (audioOptions.isEmpty()) {
+            notice = s.t("Аудио пътеките още се зареждат…", "Audio tracks are still loading…")
+            showOverlay()
+            return
+        }
+        audioPanelIndex = if (audioAuto) 0 else (audioOptions.indexOfFirst { it.selected } + 1).coerceAtLeast(0)
+        audioPanelVisible = true
+        subtitlePanelVisible = false
+        focusedAction = P_ACTION_NONE
+    }
+
+    fun selectAudio(option: AudioTrackOption?) {
+        val groups = exo.currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+        if (option == null) {
+            audioAuto = true
+            selectedAudioSignature = null
+            exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
+                .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+                .build()
+            notice = s.t("Аудио: автоматично", "Audio: automatic")
+        } else {
+            val group = groups.getOrNull(option.groupIndex) ?: return
+            audioAuto = false
+            selectedAudioSignature = option.signature
+            exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
+                .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, option.trackIndex))
+                .build()
+            notice = s.t("Аудио: ${option.label}", "Audio: ${option.label}")
+        }
+        audioPanelVisible = false
+        showOverlay()
+    }
+
+    fun applyAudioChoice(index: Int) {
+        if (index <= 0) selectAudio(null) else selectAudio(audioOptions.getOrNull(index - 1))
     }
 
     fun openSubtitlePanel() {
@@ -400,6 +621,7 @@ fun StreamPlayerScreen(
         } ?: 0
         subtitlePanelIndex = currentIndex
         subtitlePanelVisible = true
+        audioPanelVisible = false
         focusedAction = P_ACTION_NONE
         if (!subtitlesLoaded && !subtitlesLoading) {
             scope.launch { loadSubtitles(auto = false) }
@@ -447,13 +669,21 @@ fun StreamPlayerScreen(
     fun performAction(action: Int) {
         when (action) {
             P_ACTION_PLAY -> togglePlay()
+            P_ACTION_REWIND -> seekBy(-SEEK_STEP_MS)
+            P_ACTION_FORWARD -> seekBy(SEEK_STEP_MS)
+            P_ACTION_VOL_DOWN -> adjustVolume(-VOLUME_STEP)
+            P_ACTION_VOL_UP -> adjustVolume(VOLUME_STEP)
+            P_ACTION_MUTE -> toggleMute()
+            P_ACTION_AUDIO -> openAudioPanel()
             P_ACTION_SUBS -> openSubtitlePanel()
+            P_ACTION_SPEED -> cycleSpeed()
             P_ACTION_BACK -> onBack()
         }
     }
 
     fun retryPlayback() {
         playbackError = null
+        autoRetryCount = 0
         if (isTorrent) {
             viewModel.startTorrent(request.stream)
         } else {
@@ -503,6 +733,22 @@ fun StreamPlayerScreen(
             return true
         }
 
+        if (audioPanelVisible) {
+            if (!isDown) return true
+            when {
+                isUp || code == AndroidKeyEvent.KEYCODE_CHANNEL_UP || code == AndroidKeyEvent.KEYCODE_PAGE_UP -> {
+                    if (audioPanelIndex > 0) audioPanelIndex--
+                }
+                isDownKey || code == AndroidKeyEvent.KEYCODE_CHANNEL_DOWN || code == AndroidKeyEvent.KEYCODE_PAGE_DOWN -> {
+                    if (audioPanelIndex < audioOptions.size) audioPanelIndex++
+                }
+                isCenter -> if (native.repeatCount == 0) applyAudioChoice(audioPanelIndex)
+                isBack -> audioPanelVisible = false
+                else -> Unit
+            }
+            return true
+        }
+
         if (isBack) {
             if (!isDown) return true
             when {
@@ -522,13 +768,17 @@ fun StreamPlayerScreen(
         if (!isDown) return false
 
         if (focusedAction != P_ACTION_NONE) {
+            val actions = availableActions
+            val currentIdx = actions.indexOf(focusedAction)
             when {
                 isLeft -> {
-                    focusedAction = (focusedAction + P_ACTION_COUNT - 1) % P_ACTION_COUNT
+                    val idx = if (currentIdx < 0) 0 else (currentIdx - 1 + actions.size) % actions.size
+                    focusedAction = actions[idx]
                     interactionTick++
                 }
                 isRight -> {
-                    focusedAction = (focusedAction + 1) % P_ACTION_COUNT
+                    val idx = if (currentIdx < 0) 0 else (currentIdx + 1) % actions.size
+                    focusedAction = actions[idx]
                     interactionTick++
                 }
                 isCenter -> if (native.repeatCount == 0) performAction(focusedAction)
@@ -552,11 +802,11 @@ fun StreamPlayerScreen(
                 return true
             }
             isLeft -> {
-                seekBy(-10_000L)
+                seekBy(-SEEK_STEP_MS)
                 return true
             }
             isRight -> {
-                seekBy(10_000L)
+                seekBy(SEEK_STEP_MS)
                 return true
             }
             isDownKey -> {
@@ -699,7 +949,11 @@ fun StreamPlayerScreen(
                         CircularProgressIndicator(color = Palette.Gold, strokeWidth = 3.dp, modifier = Modifier.size(34.dp))
                         Spacer(Modifier.height(12.dp))
                         Text(
-                            text = if (isTorrent) s.t("Буфериране на торента…", "Buffering torrent…") else s.t("Буфериране…", "Buffering…"),
+                            text = when {
+                                isTorrent && autoRetryCount > 0 -> s.t("Възстановяваме връзката с пиърите…", "Reconnecting to peers…")
+                                isTorrent -> s.t("Буфериране на торента…", "Buffering torrent…")
+                                else -> s.t("Буфериране…", "Buffering…")
+                            },
                             color = Palette.TextPrimary,
                             fontFamily = Onest,
                             fontWeight = FontWeight.SemiBold,
@@ -935,8 +1189,19 @@ fun StreamPlayerScreen(
                             )
                         }
 
-                        Spacer(Modifier.height(if (compact) 11.dp else 16.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Spacer(Modifier.height(if (compact) 9.dp else 14.dp))
+                        // Row 1: transport controls (rewind, play/pause, forward).
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (!request.isLive) {
+                                ActionButton(
+                                    text = s.t("◀◀ 10 сек", "◀◀ 10 sec"),
+                                    selected = focusedAction == P_ACTION_REWIND,
+                                    dense = true
+                                )
+                            }
                             ActionButton(
                                 text = when {
                                     ended -> s.t("ОТ НАЧАЛОТО", "FROM START")
@@ -945,19 +1210,63 @@ fun StreamPlayerScreen(
                                 },
                                 selected = focusedAction == P_ACTION_PLAY,
                                 primary = true,
-                                leadingPlay = !isPlaying || ended
+                                leadingPlay = !isPlaying || ended,
+                                dense = true
+                            )
+                            if (!request.isLive) {
+                                ActionButton(
+                                    text = s.t("10 сек ▶▶", "10 sec ▶▶"),
+                                    selected = focusedAction == P_ACTION_FORWARD,
+                                    dense = true
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(if (compact) 6.dp else 8.dp))
+                        // Row 2: volume, audio tracks, subtitles, speed and back.
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            ActionButton(
+                                text = s.t("ЗВУК −", "VOL −"),
+                                selected = focusedAction == P_ACTION_VOL_DOWN,
+                                dense = true
                             )
                             ActionButton(
-                                text = selectedSubtitle?.let { s.t("СУБТИТРИ: ${it.languageLabel.uppercase()}", "SUBTITLES: ${it.languageLabel.uppercase()}") }
-                                    ?: s.t("СУБТИТРИ", "SUBTITLES"),
-                                selected = focusedAction == P_ACTION_SUBS
+                                text = s.t("ЗВУК +", "VOL +"),
+                                selected = focusedAction == P_ACTION_VOL_UP,
+                                dense = true
                             )
+                            ActionButton(
+                                text = if (muted) s.t("ЗВУК ВКЛ", "UNMUTE") else s.t("ТИШИНА", "MUTE"),
+                                selected = focusedAction == P_ACTION_MUTE,
+                                dense = true
+                            )
+                            ActionButton(
+                                text = selectedAudioShort?.let { s.t("АУДИО: $it", "AUDIO: $it") } ?: s.t("АУДИО", "AUDIO"),
+                                selected = focusedAction == P_ACTION_AUDIO,
+                                dense = true
+                            )
+                            if (!request.isLive) {
+                                ActionButton(
+                                    text = selectedSubtitle?.let { s.t("СУБТИТРИ: ${it.normalizedLang.uppercase()}", "SUBTITLES: ${it.normalizedLang.uppercase()}") }
+                                        ?: s.t("СУБТИТРИ", "SUBTITLES"),
+                                    selected = focusedAction == P_ACTION_SUBS,
+                                    dense = true
+                                )
+                                ActionButton(
+                                    text = formatSpeedFactor(speed),
+                                    selected = focusedAction == P_ACTION_SPEED,
+                                    dense = true
+                                )
+                            }
                             ActionButton(
                                 text = s.t("НАЗАД", "BACK"),
-                                selected = focusedAction == P_ACTION_BACK
+                                selected = focusedAction == P_ACTION_BACK,
+                                dense = true
                             )
                         }
-                        Spacer(Modifier.height(if (compact) 8.dp else 11.dp))
+                        Spacer(Modifier.height(if (compact) 7.dp else 10.dp))
                         if (focusedAction == P_ACTION_NONE) {
                             Text(
                                 text = if (request.isLive) {
@@ -1117,6 +1426,99 @@ fun StreamPlayerScreen(
             }
         }
 
+        // Audio track selection panel.
+        AnimatedVisibility(
+            visible = audioPanelVisible,
+            enter = fadeIn(tween(140)),
+            exit = fadeOut(tween(160))
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xF207080C))
+            ) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = side, end = side, top = if (compact) 20.dp else 32.dp, bottom = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        BrandLockup(markSize = if (compact) 26.dp else 30.dp, textSize = if (compact) 16.sp else 18.sp, showLive = false)
+                        Spacer(Modifier.width(14.dp))
+                        Box(Modifier.width(1.dp).height(17.dp).background(Color.White.copy(alpha = 0.2f)))
+                        Spacer(Modifier.width(14.dp))
+                        Text(
+                            text = s.t("АУДИО", "AUDIO"),
+                            color = Palette.Gold,
+                            fontFamily = Onest,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = if (compact) 12.sp else 13.sp,
+                            letterSpacing = 1.7.sp
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            text = s.t("${audioOptions.size} аудио пътеки", "${audioOptions.size} audio tracks"),
+                            color = Palette.TextSecondary,
+                            fontFamily = Onest,
+                            fontSize = 12.sp
+                        )
+                    }
+                    Text(
+                        text = request.title,
+                        color = Palette.TextPrimary,
+                        fontFamily = Montserrat,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = if (compact) 24.sp else 30.sp,
+                        lineHeight = if (compact) 28.sp else 36.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = side)
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        contentPadding = PaddingValues(horizontal = side, vertical = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)
+                    ) {
+                        item(key = "audio-auto") {
+                            AudioChoiceRow(
+                                badge = "AUTO",
+                                title = s.t("Автоматично", "Automatic"),
+                                detail = s.t("Плейърът избира най-подходящата пътека.", "The player picks the most suitable track."),
+                                selected = audioPanelIndex == 0,
+                                current = audioAuto,
+                                compact = compact,
+                                strings = s
+                            )
+                        }
+                        itemsIndexed(audioOptions, key = { index, _ -> "audio-$index" }) { index, option ->
+                            AudioChoiceRow(
+                                badge = option.shortLabel.take(5).uppercase(),
+                                title = option.label,
+                                detail = if (option.selected) s.t("Текуща пътека", "Current track") else null,
+                                selected = audioPanelIndex == index + 1,
+                                current = option.selected,
+                                compact = compact,
+                                strings = s
+                            )
+                        }
+                    }
+                    HintBar(
+                        items = listOf(
+                            "▲ ▼" to s.t("Избор", "Select"),
+                            "OK" to s.t("Приложи", "Apply"),
+                            "BACK" to s.t("Затвори", "Close")
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Color(0xFF050608))
+                            .padding(horizontal = side, vertical = if (compact) 9.dp else 12.dp)
+                    )
+                }
+            }
+        }
+
         // Fatal error card (torrent error or player error).
         if (fatalError != null) {
             Box(
@@ -1193,6 +1595,96 @@ fun StreamPlayerScreen(
                     overflow = TextOverflow.Ellipsis
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun AudioChoiceRow(
+    badge: String,
+    title: String,
+    detail: String?,
+    selected: Boolean,
+    current: Boolean,
+    compact: Boolean,
+    strings: Strings
+) {
+    val shape = RoundedCornerShape(if (compact) 13.dp else 15.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = if (compact) 50.dp else 56.dp)
+            .clip(shape)
+            .background(if (selected) Color(0xFF1A1D2A) else Color(0xFF0C0E15))
+            .border(if (selected) 2.dp else 1.dp, if (selected) Palette.Gold else Color(0xFF20232F), shape)
+            .padding(horizontal = if (compact) 12.dp else 15.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .width(if (compact) 58.dp else 68.dp)
+                .clip(RoundedCornerShape(9.dp))
+                .background(if (selected) Palette.Gold.copy(alpha = 0.16f) else Color(0xFF080A10))
+                .border(1.dp, Color(0xFF2A2E3C), RoundedCornerShape(9.dp))
+                .padding(vertical = 8.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = badge,
+                color = if (selected) Palette.GoldLight else Palette.TextPrimary,
+                fontFamily = Montserrat,
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.sp,
+                maxLines = 1
+            )
+        }
+        Spacer(Modifier.width(13.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                color = Palette.TextPrimary,
+                fontFamily = Onest,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = if (compact) 14.sp else 15.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (!detail.isNullOrBlank()) {
+                Text(
+                    text = detail,
+                    color = Palette.TextTertiary,
+                    fontFamily = Onest,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        Spacer(Modifier.width(10.dp))
+        if (current) {
+            GlassPill(
+                background = Palette.Gold,
+                borderColor = Palette.GoldLight,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+            ) {
+                Text(
+                    text = strings.t("АКТИВНО", "ACTIVE"),
+                    color = Color(0xFF1B1300),
+                    fontFamily = Onest,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 10.sp,
+                    letterSpacing = 0.7.sp
+                )
+            }
+        } else if (selected) {
+            Text(
+                text = strings.t("OK ЗА ИЗБОР", "OK TO APPLY"),
+                color = Palette.Gold,
+                fontFamily = Onest,
+                fontWeight = FontWeight.Bold,
+                fontSize = 10.sp,
+                letterSpacing = 0.7.sp
+            )
         }
     }
 }
@@ -1363,6 +1855,63 @@ private fun formatPlayerTime(ms: Long): String {
 
 private fun formatTimeOrLive(ms: Long, strings: Strings): String {
     return if (ms > 0L) formatPlayerTime(ms) else strings.t("--:--", "--:--")
+}
+
+private fun formatSpeedFactor(value: Float): String =
+    if (kotlin.math.abs(value - value.toInt()) < 0.001f) "${value.toInt()}x"
+    else "${String.format(java.util.Locale.US, "%.2f", value).trimEnd('0').trimEnd('.')}x"
+
+private fun audioCodecLabel(mime: String?): String {
+    if (mime.isNullOrBlank()) return ""
+    return when {
+        mime.contains("eac3", true) -> "E-AC-3"
+        mime.contains("ac3", true) -> "AC-3"
+        mime.contains("truehd", true) -> "TrueHD"
+        mime.contains("dts", true) -> "DTS"
+        mime.contains("mp4a", true) -> "AAC"
+        mime.contains("opus", true) -> "Opus"
+        mime.contains("vorbis", true) -> "Vorbis"
+        mime.contains("flac", true) -> "FLAC"
+        mime.contains("mpeg", true) -> "MP3"
+        else -> mime.substringAfter('/').substringBefore(';').uppercase()
+    }
+}
+
+private fun audioChannelsLabel(count: Int): String = when (count) {
+    1 -> "1.0"
+    2 -> "2.0"
+    3 -> "2.1"
+    4 -> "4.0"
+    5 -> "5.0"
+    6 -> "5.1"
+    7 -> "6.1"
+    8 -> "7.1"
+    else -> if (count > 0) "$count ch" else ""
+}
+
+private fun audioTrackLabel(format: androidx.media3.common.Format, index: Int): String {
+    val parts = ArrayList<String>()
+    val lang = format.language
+    if (!lang.isNullOrBlank() && !lang.equals("und", true) && !lang.equals("mis", true)) {
+        parts.add(languageDisplayName(resolveLanguageCode(lang)))
+    } else {
+        parts.add("Аудио ${index + 1}")
+    }
+    format.label?.takeIf { it.isNotBlank() && !parts[0].equals(it, true) }?.let { parts.add(it) }
+    val codec = audioCodecLabel(format.sampleMimeType)
+    val channels = audioChannelsLabel(format.channelCount)
+    val technical = listOf(codec, channels).filter { it.isNotBlank() }.joinToString(" ")
+    if (technical.isNotBlank()) parts.add(technical)
+    return parts.joinToString(" • ")
+}
+
+private fun audioTrackShortLabel(format: androidx.media3.common.Format, index: Int): String {
+    val lang = format.language
+    if (!lang.isNullOrBlank() && !lang.equals("und", true) && !lang.equals("mis", true)) {
+        return resolveLanguageCode(lang).substringBefore('-').uppercase()
+    }
+    val codec = audioCodecLabel(format.sampleMimeType)
+    return if (codec.isNotBlank()) codec else "A${index + 1}"
 }
 
 private fun subtitleScore(subtitle: AddonSubtitle, filename: String?): Int {

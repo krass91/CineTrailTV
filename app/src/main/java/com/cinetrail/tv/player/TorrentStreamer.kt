@@ -17,10 +17,17 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import org.libtorrent4j.AlertListener
 import org.libtorrent4j.AnnounceEntry
 import org.libtorrent4j.FileStorage
 import org.libtorrent4j.Priority
 import org.libtorrent4j.SessionManager
+import org.libtorrent4j.alerts.Alert
+import org.libtorrent4j.alerts.AlertType
+import org.libtorrent4j.alerts.PeerBanAlert
+import org.libtorrent4j.alerts.PeerDisconnectedAlert
+import org.libtorrent4j.alerts.PeerErrorAlert
+import org.libtorrent4j.alerts.TorrentPausedAlert
 import org.libtorrent4j.TorrentFlags
 import org.libtorrent4j.TorrentHandle
 import org.libtorrent4j.TorrentInfo
@@ -171,6 +178,7 @@ class TorrentStreamer(context: Context) {
             throw IOException("Torrent engine could not start: ${error.message}", error)
         }
         if (!run.active) throw CancellationException("Stopped")
+        if (BuildConfig.DEBUG) attachPeerDiagnostics(session)
         runCatching {
             val pack = session.settings()
             pack.connectionsLimit(300)
@@ -196,6 +204,11 @@ class TorrentStreamer(context: Context) {
         }
         runCatching { torrentHandle.setFlags(TorrentFlags.SEQUENTIAL_DOWNLOAD) }
             .onFailure { Log.w(TAG, "Could not enable sequential download: ${it.message}") }
+        // Auto-managed torrents can be paused/queued by libtorrent and then drop every peer;
+        // the stream must stay running for as long as the player needs data.
+        runCatching { torrentHandle.unsetFlags(TorrentFlags.AUTO_MANAGED) }
+        // Some builds start the torrent paused: resume explicitly so downloading begins at once.
+        runCatching { torrentHandle.resume() }
         // Keep only the first few pieces enabled so libtorrent cannot wander off to random
         // rarest-first / fast-set pieces far away from the playback position.
         synchronized(run.priorityLock) {
@@ -225,6 +238,34 @@ class TorrentStreamer(context: Context) {
         run.statsJob = scope.launch { statsLoop(run) }
     }
 
+    /** Debug-only logging that explains why libtorrent drops peer connections. */
+    private fun attachPeerDiagnostics(session: SessionManager) {
+        runCatching {
+            session.addListener(object : AlertListener {
+                override fun types(): IntArray = intArrayOf(
+                    AlertType.PEER_DISCONNECTED.swig(),
+                    AlertType.PEER_ERROR.swig(),
+                    AlertType.PEER_BAN.swig(),
+                    AlertType.TORRENT_PAUSED.swig()
+                )
+
+                override fun alert(alert: Alert<*>) {
+                    runCatching {
+                        when (alert) {
+                            is PeerDisconnectedAlert -> Log.d(
+                                TAG,
+                                "peer disconnected: reason=${alert.reason()} error=${alert.error().message} ${alert.message()}"
+                            )
+                            is PeerErrorAlert -> Log.d(TAG, "peer error: ${alert.error().message} ${alert.message()}")
+                            is PeerBanAlert -> Log.d(TAG, "peer banned: ${alert.message()}")
+                            is TorrentPausedAlert -> Log.d(TAG, "torrent paused alert")
+                        }
+                    }
+                }
+            })
+        }
+    }
+
     /** Downloads only the torrent metadata (info dictionary) using a temporary libtorrent session. */
     private fun fetchMetadata(run: TorrentRun, magnet: String): ByteArray? {
         val metaSession = SessionManager()
@@ -241,6 +282,9 @@ class TorrentStreamer(context: Context) {
     }
 
     private suspend fun statsLoop(run: TorrentRun) {
+        var lastBytes = -1L
+        var lastProgressAt = System.currentTimeMillis()
+        var lastNudgeAt = 0L
         while (run.active) {
             val handle = run.handle
             val session = run.session
@@ -249,6 +293,15 @@ class TorrentStreamer(context: Context) {
                 val fileBytes = runCatching { handle.fileProgress().getOrNull(run.fileIndex) ?: 0L }.getOrDefault(0L)
                 val peers = status?.numPeers() ?: 0
                 val downRate = runCatching { session?.downloadRate() ?: 0L }.getOrDefault(0L)
+                val now = System.currentTimeMillis()
+                if (fileBytes != lastBytes) {
+                    lastBytes = fileBytes
+                    lastProgressAt = now
+                }
+                if (now - lastProgressAt > 8_000L && run.fileSize > 0L && fileBytes < run.fileSize && now - lastNudgeAt > 8_000L) {
+                    lastNudgeAt = now
+                    nudgePeers(run, handle, now - lastProgressAt)
+                }
                 updateState(run) { current ->
                     if (current.phase == TorrentPhase.READY || current.phase == TorrentPhase.BUFFERING) {
                         current.copy(
@@ -259,6 +312,10 @@ class TorrentStreamer(context: Context) {
                         )
                     } else current
                 }
+                // Keep the swarm "interested": extend a bounded prefetch window whenever all
+                // currently wanted pieces have completed so peers are never dropped between
+                // reads (this is what made playback stall between pieces and after seeks).
+                applyPriorities(run)
                 if (BuildConfig.DEBUG && handle != null) {
                     val queue = runCatching { handle.getDownloadQueue() }.getOrNull().orEmpty()
                     val queueText = queue.take(8).joinToString(",") { "${it.pieceIndex()}:${it.finished()}/${it.blocksInPiece()}" }
@@ -266,7 +323,7 @@ class TorrentStreamer(context: Context) {
                     Log.d(
                         TAG,
                         "stats: peers=$peers rate=$downRate bytes=$fileBytes pieceLen=${run.torrentInfo?.pieceLength()} " +
-                            "pieces=${run.torrentInfo?.numPieces()} haveFirst=$firstReady queue=[$queueText]"
+                            "pieces=${run.torrentInfo?.numPieces()} haveFirst=$firstReady state=${status?.state()} queue=[$queueText]"
                     )
                 }
             }
@@ -403,17 +460,19 @@ class TorrentStreamer(context: Context) {
                 writeSimple(output, 416, "Range Not Satisfiable", "", listOf("Content-Range: bytes */$total"))
                 return
             }
-            val pieceLength = info.pieceLength().coerceAtLeast(1)
-            val rangeSize = rangeEnd - rangeStart + 1
-            val piecesAhead = ((rangeSize + pieceLength - 1) / pieceLength).toInt() + 1
-            val demand = StreamDemand(nextDemandId.incrementAndGet(), rangeStart, piecesAhead.coerceIn(2, PRIORITY_WINDOW))
+            // While the first requested piece is still missing, enable ONLY that piece so all
+            // peers focus their bandwidth on it (fastest possible first frame / cues probe).
+            val demand = StreamDemand(nextDemandId.incrementAndGet(), rangeStart, 1)
             synchronized(run.priorityLock) { run.demands[demand.id] = demand }
             applyPriorities(run)
             try {
                 // Do not send HTTP headers until the first requested piece is actually on disk. This
                 // prevents ExoPlayer's read timeout from expiring while libtorrent is still gathering
                 // the opening piece(s) from peers.
-                waitForPiece(run, handle, info, fileIndex, rangeStart, demand)
+                waitForPiece(run, handle, info, fileIndex, rangeStart, demand, socket)
+                // Now that playback can start, keep a few pieces ahead enabled for a smooth stream.
+                demand.piecesAhead = PRIORITY_WINDOW
+                applyPriorities(run)
                 val fileName = files.filePath(fileIndex)
                 val header = buildString {
                     append(if (ranged) "HTTP/1.1 206 Partial Content\r\n" else "HTTP/1.1 200 OK\r\n")
@@ -428,7 +487,7 @@ class TorrentStreamer(context: Context) {
                 output.write(header.toByteArray(Charsets.ISO_8859_1))
                 output.flush()
                 if (method != "HEAD") {
-                    pump(run, handle, info, fileIndex, output, rangeStart, rangeEnd, demand)
+                    pump(run, handle, info, fileIndex, output, rangeStart, rangeEnd, demand, socket)
                 }
             } finally {
                 synchronized(run.priorityLock) { run.demands.remove(demand.id) }
@@ -473,7 +532,25 @@ class TorrentStreamer(context: Context) {
                 val end = min(pieces, first + demand.piecesAhead)
                 for (p in first until end) computed.add(p)
             }
-            if (computed.isEmpty() || computed == run.priorityWindow) return
+            if (computed.isEmpty()) return
+            // Never let all wanted pieces be complete: libtorrent then considers the torrent
+            // finished and disconnects every peer. Whenever the active window is fully downloaded,
+            // keep one incomplete piece enabled and prefetch a bounded window ahead of it.
+            val fileLast = runCatching {
+                info.mapFile(fileIndex, (run.fileSize - 1L).coerceAtLeast(0L), 1).piece()
+            }.getOrDefault(pieces - 1)
+            val maxDemand = computed.maxOrNull() ?: 0
+            val prefetchLimit = min(fileLast, maxDemand + PREFETCH_AHEAD_PIECES)
+            var incomplete = computed.count { p ->
+                p in 0 until pieces && !runCatching { handle.havePiece(p) }.getOrDefault(false)
+            }
+            var next = maxDemand + 1
+            while (incomplete < 1 && next <= prefetchLimit && next < pieces) {
+                computed.add(next)
+                if (!runCatching { handle.havePiece(next) }.getOrDefault(false)) incomplete++
+                next++
+            }
+            if (computed == run.priorityWindow) return
             run.priorityWindow = computed
             window = computed
         }
@@ -499,30 +576,87 @@ class TorrentStreamer(context: Context) {
         }
     }
 
+    /**
+     * True when the HTTP client (ExoPlayer) closed its socket, e.g. because the user seeked or
+     * stopped playback. Detecting this lets us drop stale piece demands within ~0.5 s so the
+     * bandwidth immediately moves to the new seek position.
+     */
+    private fun clientDisconnected(socket: Socket): Boolean {
+        return try {
+            val previous = socket.soTimeout
+            socket.soTimeout = 1
+            val value = socket.getInputStream().read()
+            socket.soTimeout = previous
+            value < 0
+        } catch (_: java.net.SocketTimeoutException) {
+            false
+        } catch (_: Exception) {
+            true
+        }
+    }
+
     private fun waitForPiece(
         run: TorrentRun,
         handle: TorrentHandle,
         info: TorrentInfo,
         fileIndex: Int,
         offset: Long,
-        demand: StreamDemand
+        demand: StreamDemand,
+        socket: Socket
     ) {
         val piece = info.mapFile(fileIndex, offset, 1).piece()
         val startedAt = System.currentTimeMillis()
         var waited = 0L
         var tick = 0
+        var lastNudge = 0L
         while (!handle.havePiece(piece) && run.active) {
             demand.offset = offset
             applyPriorities(run)
             // Refresh piece deadlines so stalled block requests are dropped and re-requested from
             // other peers (time-critical mode) instead of waiting for a slow peer's timeout.
-            if (tick++ % 3 == 0) refreshDeadlines(run, handle)
+            if (tick % 3 == 0) refreshDeadlines(run, handle)
+            if (tick % 4 == 0 && tick > 0 && clientDisconnected(socket)) {
+                throw IOException("Client disconnected while waiting for piece")
+            }
+            tick++
+            if (waited - lastNudge >= PEER_NUDGE_INTERVAL_MS) {
+                lastNudge = waited
+                nudgePeers(run, handle, waited)
+            }
             Thread.sleep(150)
             waited += 150
-            if (waited > STALL_TIMEOUT_MS) throw IOException("Torrent stalled before first piece")
         }
         if (run.active) {
+            // Tiny settle pause so libtorrent's disk writes are visible to our reader.
+            Thread.sleep(30)
             Log.d(TAG, "Piece $piece ready after ${System.currentTimeMillis() - startedAt} ms")
+        }
+    }
+
+    /**
+     * A P2P stream must never be aborted just because peers are temporarily slow: keep the HTTP
+     * connection open (ExoPlayer just buffers) and nudge the swarm for fresh peers instead.
+     */
+    private fun nudgePeers(run: TorrentRun, handle: TorrentHandle, waitedMs: Long) {
+        if (!run.active) return
+        val status = runCatching { handle.status() }.getOrNull()
+        val peers = status?.numPeers() ?: 0
+        val rate = runCatching { run.session?.downloadRate() ?: 0L }.getOrDefault(0L)
+        if (peers <= 1 || rate <= 0L) {
+            val flags = runCatching { handle.getFlags().to_int() }.getOrDefault(0)
+            val pausedBit = runCatching { TorrentFlags.PAUSED.to_int() }.getOrDefault(0)
+            val autoBit = runCatching { TorrentFlags.AUTO_MANAGED.to_int() }.getOrDefault(0)
+            // A paused / queue-managed torrent drops every peer; make sure it is always running.
+            if (autoBit != 0 && (flags and autoBit) != 0) {
+                runCatching { handle.unsetFlags(TorrentFlags.AUTO_MANAGED) }
+            }
+            runCatching { handle.resume() }
+            runCatching { handle.forceReannounce(0, 0) }
+            Log.d(
+                TAG,
+                "Waiting for peers ${waitedMs}ms (peers=$peers rate=$rate state=${status?.state()} " +
+                    "flags=$flags paused=${pausedBit != 0 && (flags and pausedBit) != 0} auto=${autoBit != 0 && (flags and autoBit) != 0}) - resumed/re-announcing"
+            )
         }
     }
 
@@ -534,7 +668,8 @@ class TorrentStreamer(context: Context) {
         output: OutputStream,
         from: Long,
         to: Long,
-        demand: StreamDemand
+        demand: StreamDemand,
+        socket: Socket
     ) {
         var position = from
         var lastPiece = -1
@@ -544,6 +679,7 @@ class TorrentStreamer(context: Context) {
         try {
             val file = File(run.dir, info.files().filePath(fileIndex))
             while (position <= to && run.active) {
+                if (clientDisconnected(socket)) throw IOException("Client disconnected")
                 val want = min(buffer.size.toLong(), to - position + 1).toInt()
                 val request = info.mapFile(fileIndex, position, want)
                 val piece = request.piece()
@@ -555,15 +691,26 @@ class TorrentStreamer(context: Context) {
                 val length = min(want, request.length())
                 var waited = 0L
                 var tick = 0
+                var lastNudge = 0L
                 while (!handle.havePiece(piece) && run.active) {
                     demand.offset = position
                     applyPriorities(run)
-                    if (tick++ % 3 == 0) refreshDeadlines(run, handle)
+                    if (tick % 3 == 0) refreshDeadlines(run, handle)
+                    if (tick % 4 == 0 && tick > 0 && clientDisconnected(socket)) {
+                        throw IOException("Client disconnected while waiting for piece")
+                    }
+                    tick++
+                    if (waited - lastNudge >= PEER_NUDGE_INTERVAL_MS) {
+                        lastNudge = waited
+                        nudgePeers(run, handle, waited)
+                    }
                     Thread.sleep(150)
                     waited += 150
-                    if (waited > STALL_TIMEOUT_MS) throw IOException("Torrent stalled (no peers)")
                 }
                 if (!run.active) break
+                // A very short settle pause after waiting avoids reading a piece in the tiny window
+                // between libtorrent marking it complete and flushing its last blocks to the file.
+                if (waited > 0L) Thread.sleep(40)
                 if (raf == null) raf = openFileWhenReady(file, run)
                 raf.seek(position)
                 val got = raf.read(buffer, 0, length)
@@ -686,13 +833,13 @@ class TorrentStreamer(context: Context) {
     private class StreamDemand(
         val id: Int,
         @Volatile var offset: Long,
-        val piecesAhead: Int
+        @Volatile var piecesAhead: Int
     )
 
     private companion object {
         const val TAG = "CineTrailTorrent"
         const val METADATA_TIMEOUT_SEC = 75
-        const val STALL_TIMEOUT_MS = 120_000L
+        const val PEER_NUDGE_INTERVAL_MS = 5_000L
 
         /**
          * Number of pieces kept enabled at once around each HTTP reader's position. A small
@@ -700,6 +847,9 @@ class TorrentStreamer(context: Context) {
          * sequentially even when it ignores priority ordering or the sequential flag.
          */
         const val PRIORITY_WINDOW = 3
+
+        /** Extra pieces downloaded ahead of the active read position to absorb slow peers. */
+        const val PREFETCH_AHEAD_PIECES = 12
 
         val VIDEO_EXTENSIONS = listOf(".mkv", ".mp4", ".m4v", ".webm", ".avi", ".mov", ".ts")
 

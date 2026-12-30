@@ -16,8 +16,8 @@ call gradlew.bat assembleRelease --console=plain
 if errorlevel 1 exit /b 1
 
 if not exist "dist" mkdir "dist"
-copy /Y "app\build\outputs\apk\release\app-release.apk" "dist\CineTrail-TV-2.0.0.apk" >nul
-copy /Y "dist\CineTrail-TV-2.0.0.apk" "CineTrail-TV-2.0.0.apk" >nul
+copy /Y "app\build\outputs\apk\release\app-release.apk" "dist\CineTrail-TV-2.1.0.apk" >nul
+copy /Y "dist\CineTrail-TV-2.1.0.apk" "CineTrail-TV-2.1.0.apk" >nul
 echo.
-echo APK ready: %CD%\dist\CineTrail-TV-2.0.0.apk
+echo APK ready: %CD%\dist\CineTrail-TV-2.1.0.apk
 endlocal
