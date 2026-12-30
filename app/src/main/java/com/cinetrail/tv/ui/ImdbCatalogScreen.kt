@@ -181,19 +181,19 @@ fun ImdbCatalogScreen(
                     text = s.t("ПОПУЛЯРНИ", "POPULAR"),
                     selected = filter.sort == ImdbCatalogSort.POPULAR,
                     height = chipHeight,
-                    onClick = { viewModel.setImdbFilter(filter.copy(sort = ImdbCatalogSort.POPULAR)) }
+                    onClick = { viewModel.setImdbFilter(filter.copy(year = null, sort = ImdbCatalogSort.POPULAR)) }
                 )
                 SortChip(
                     text = s.t("ТОП ОЦЕНЕНИ", "TOP RATED"),
                     selected = filter.sort == ImdbCatalogSort.TOP_RATED,
                     height = chipHeight,
-                    onClick = { viewModel.setImdbFilter(filter.copy(sort = ImdbCatalogSort.TOP_RATED)) }
+                    onClick = { viewModel.setImdbFilter(filter.copy(year = null, sort = ImdbCatalogSort.TOP_RATED)) }
                 )
                 SortChip(
                     text = s.t("НАЙ-ГЛЕДАНИ", "MOST VOTED"),
                     selected = filter.sort == ImdbCatalogSort.MOST_VOTED,
                     height = chipHeight,
-                    onClick = { viewModel.setImdbFilter(filter.copy(sort = ImdbCatalogSort.MOST_VOTED)) }
+                    onClick = { viewModel.setImdbFilter(filter.copy(year = null, sort = ImdbCatalogSort.MOST_VOTED)) }
                 )
             }
             Spacer(Modifier.height(if (compact) 6.dp else 8.dp))
@@ -209,7 +209,7 @@ fun ImdbCatalogScreen(
                         text = s.t("ВСИЧКИ ЖАНРОВЕ", "ALL GENRES"),
                         selected = filter.genre == null,
                         height = chipHeight,
-                        onClick = { viewModel.setImdbFilter(filter.copy(genre = null)) }
+                        onClick = { viewModel.setImdbFilter(filter.copy(year = null, genre = null)) }
                     )
                 }
                 items(CATALOG_GENRES.size, key = { "genre-${CATALOG_GENRES[it]}" }) { index ->
@@ -218,7 +218,7 @@ fun ImdbCatalogScreen(
                         text = localizedGenre(genre, s.language).uppercase(Locale.getDefault()),
                         selected = filter.genre == genre,
                         height = chipHeight,
-                        onClick = { viewModel.setImdbFilter(filter.copy(genre = if (filter.genre == genre) null else genre)) }
+                        onClick = { viewModel.setImdbFilter(filter.copy(year = null, genre = if (filter.genre == genre) null else genre)) }
                     )
                 }
             }
@@ -235,7 +235,7 @@ fun ImdbCatalogScreen(
                         text = s.t("ВСИЧКИ ГОДИНИ", "ALL YEARS"),
                         selected = filter.decadeStart == null,
                         height = chipHeight,
-                        onClick = { viewModel.setImdbFilter(filter.copy(decadeStart = null)) }
+                        onClick = { viewModel.setImdbFilter(filter.copy(year = null, decadeStart = null)) }
                     )
                 }
                 items(CATALOG_DECADES.size, key = { "decade-${CATALOG_DECADES[it]}" }) { index ->
@@ -244,7 +244,7 @@ fun ImdbCatalogScreen(
                         text = decadeLabel(decade, s),
                         selected = filter.decadeStart == decade,
                         height = chipHeight,
-                        onClick = { viewModel.setImdbFilter(filter.copy(decadeStart = if (filter.decadeStart == decade) null else decade)) }
+                        onClick = { viewModel.setImdbFilter(filter.copy(year = null, decadeStart = if (filter.decadeStart == decade) null else decade)) }
                     )
                 }
             }

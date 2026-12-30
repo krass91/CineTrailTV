@@ -69,6 +69,12 @@ private sealed interface AppScreen {
     data object ImdbCatalog : AppScreen
     data class Details(val filmId: String) : AppScreen
     data class AddonDetails(val preview: AddonMetaPreview) : AppScreen
+    data class AddonCatalog(
+        val addonId: String,
+        val catalogType: String,
+        val catalogId: String,
+        val title: String
+    ) : AppScreen
     data class Streams(
         val title: String,
         val type: String,
@@ -172,6 +178,13 @@ fun CineTrailApp(
                         onOpenChannel = { if (backStack.lastOrNull() != AppScreen.Player) push(AppScreen.Player) },
                         onOpenDetails = { film -> push(AppScreen.Details(film.id)) },
                         onOpenAddonDetails = { preview -> push(AppScreen.AddonDetails(preview)) },
+                        onOpenAddonCatalog = { addonId, catalogType, catalogId, title ->
+                            push(AppScreen.AddonCatalog(addonId, catalogType, catalogId, title))
+                        },
+                        onOpenImdbCatalogWithFilter = { filter ->
+                            channelViewModel.openImdbBrowser(filter)
+                            if (backStack.lastOrNull() != AppScreen.ImdbCatalog) push(AppScreen.ImdbCatalog)
+                        },
                         onOpenImdbCatalog = { push(AppScreen.ImdbCatalog) },
                         onOpenLiveTv = { push(AppScreen.LiveTv) },
                         onOpenSettings = { push(AppScreen.Settings) },
@@ -212,6 +225,15 @@ fun CineTrailApp(
                             LaunchedEffect(screen.filmId) { goBack() }
                         }
                     }
+
+                    is AppScreen.AddonCatalog -> AddonCatalogScreen(
+                        viewModel = addonViewModel,
+                        addonId = screen.addonId,
+                        catalogType = screen.catalogType,
+                        catalogId = screen.catalogId,
+                        onOpenDetails = { preview -> push(AppScreen.AddonDetails(preview)) },
+                        onBack = { goBack() }
+                    )
 
                     is AppScreen.AddonDetails -> {
                         val preview = screen.preview

@@ -252,7 +252,26 @@ data class AddonShelf(
     val addonLogo: String?,
     val title: String,
     val subtitle: String,
-    val items: List<AddonMetaPreview>
+    val items: List<AddonMetaPreview>,
+    val catalogType: String = "movie",
+    val catalogId: String = ""
+)
+
+/** State of the full-screen addon catalog browser (infinite Cinemeta-style paging). */
+data class AddonCatalogUiState(
+    val addonId: String = "",
+    val catalogType: String = "movie",
+    val catalogId: String = "",
+    val title: String = "",
+    val addonName: String = "",
+    val extras: List<AddonCatalogExtra> = emptyList(),
+    val filters: Map<String, String> = emptyMap(),
+    val items: List<AddonMetaPreview> = emptyList(),
+    val loading: Boolean = false,
+    val loadingMore: Boolean = false,
+    val error: String? = null,
+    val hasMore: Boolean = true,
+    val nextSkip: Int = 0
 )
 
 data class AddonShelvesState(

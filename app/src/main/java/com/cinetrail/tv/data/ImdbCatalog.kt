@@ -32,7 +32,9 @@ data class ImdbCatalogFilter(
     val query: String = "",
     val genre: String? = null,
     val decadeStart: Int? = null,
-    val sort: ImdbCatalogSort = ImdbCatalogSort.POPULAR
+    val sort: ImdbCatalogSort = ImdbCatalogSort.POPULAR,
+    /** Exact release year filter (takes precedence over [decadeStart]); used by year shelves. */
+    val year: Int? = null
 )
 
 data class ImdbCatalogPage(
@@ -96,8 +98,11 @@ class ImdbCatalog(context: Context) {
         if (!filter.genre.isNullOrBlank()) {
             constraints.append(", genreConstraint: { allGenreIds: [${JSONObject.quote(filter.genre)}] }")
         }
+        val exactYear = filter.year
         val decadeStart = filter.decadeStart
-        if (decadeStart != null) {
+        if (exactYear != null) {
+            constraints.append(", releaseDateConstraint: { releaseDateRange: { start: \"$exactYear-01-01\", end: \"$exactYear-12-31\" } }")
+        } else if (decadeStart != null) {
             val endYear = if (decadeStart <= 1900) 1949 else minOf(decadeStart + 9, Calendar.getInstance().get(Calendar.YEAR))
             constraints.append(", releaseDateConstraint: { releaseDateRange: { start: \"$decadeStart-01-01\", end: \"$endYear-12-31\" } }")
         }

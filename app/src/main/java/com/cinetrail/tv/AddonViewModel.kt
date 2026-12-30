@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.cinetrail.tv.data.AddonCatalogDescriptor
+import com.cinetrail.tv.data.AddonCatalogExtra
+import com.cinetrail.tv.data.AddonCatalogUiState
 import com.cinetrail.tv.data.AddonManager
 import com.cinetrail.tv.data.AddonMetaDetails
 import com.cinetrail.tv.data.AddonMetaPreview
@@ -310,7 +312,9 @@ class AddonViewModel(application: Application) : AndroidViewModel(application) {
                         addonLogo = addon.logo,
                         title = catalog.name,
                         subtitle = "${addon.name}  •  ${items.size}",
-                        items = items.take(80)
+                        items = items.take(80),
+                        catalogType = catalog.type,
+                        catalogId = catalog.id
                     )
                 }
             }.onFailure { error ->
@@ -318,6 +322,140 @@ class AddonViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
         _addonShelves.value = AddonShelvesState(loading = false, shelves = shelves, errors = errors)
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // Full-screen addon catalog browser (endless scrolling through the whole Cinemeta catalog)
+    // -----------------------------------------------------------------------------------------
+
+    private val _addonCatalog = MutableStateFlow(AddonCatalogUiState())
+    val addonCatalog: StateFlow<AddonCatalogUiState> = _addonCatalog.asStateFlow()
+    private var addonCatalogJob: Job? = null
+
+    private fun findCatalogPair(addonId: String, type: String, catalogId: String): Pair<StremioAddon, AddonCatalogDescriptor>? {
+        val addon = _addons.value.firstOrNull { it.id == addonId } ?: return null
+        val catalog = addon.catalogs.firstOrNull { it.type == type && it.id == catalogId } ?: return null
+        return addon to catalog
+    }
+
+    /** Opens a catalog and loads its first page. Filters start with required defaults. */
+    fun openAddonCatalog(addonId: String, catalogType: String, catalogId: String) {
+        addonCatalogJob?.cancel()
+        val pair = findCatalogPair(addonId, catalogType, catalogId)
+        if (pair == null) {
+            _addonCatalog.value = AddonCatalogUiState(
+                addonId = addonId, catalogType = catalogType, catalogId = catalogId,
+                loading = false, error = "Catalog not found", hasMore = false
+            )
+            return
+        }
+        val (addon, catalog) = pair
+        val extras = catalog.extra.filter {
+            !it.name.equals("skip", true) && !it.name.equals("search", true)
+        }
+        val initialFilters = LinkedHashMap<String, String>()
+        extras.forEach { extra ->
+            if (extra.isRequired) {
+                val value = extra.defaultValue ?: extra.options?.firstOrNull()
+                if (!value.isNullOrBlank()) initialFilters[extra.name] = value
+            }
+        }
+        _addonCatalog.value = AddonCatalogUiState(
+            addonId = addon.id,
+            catalogType = catalog.type,
+            catalogId = catalog.id,
+            title = catalog.name,
+            addonName = addon.name,
+            extras = extras,
+            filters = initialFilters,
+            loading = true,
+            hasMore = true,
+            nextSkip = 0
+        )
+        loadAddonCatalogPage(reset = true)
+    }
+
+    fun setAddonCatalogFilter(name: String, value: String?) {
+        val state = _addonCatalog.value
+        val updated = LinkedHashMap(state.filters)
+        if (value.isNullOrBlank()) updated.remove(name) else updated[name] = value
+        if (updated == state.filters) return
+        addonCatalogJob?.cancel()
+        _addonCatalog.value = state.copy(
+            filters = updated,
+            items = emptyList(),
+            loading = true,
+            loadingMore = false,
+            error = null,
+            hasMore = true,
+            nextSkip = 0
+        )
+        loadAddonCatalogPage(reset = true)
+    }
+
+    fun loadMoreAddonCatalog() {
+        val state = _addonCatalog.value
+        if (state.loading || state.loadingMore || !state.hasMore || state.addonId.isBlank()) return
+        _addonCatalog.value = state.copy(loadingMore = true, error = null)
+        loadAddonCatalogPage(reset = false)
+    }
+
+    fun retryAddonCatalog() {
+        val state = _addonCatalog.value
+        if (state.loading || state.loadingMore) return
+        if (state.items.isEmpty()) {
+            _addonCatalog.value = state.copy(loading = true, error = null, hasMore = true, nextSkip = 0)
+            loadAddonCatalogPage(reset = true)
+        } else {
+            loadMoreAddonCatalog()
+        }
+    }
+
+    private fun loadAddonCatalogPage(reset: Boolean) {
+        val state = _addonCatalog.value
+        val pair = findCatalogPair(state.addonId, state.catalogType, state.catalogId)
+        if (pair == null) {
+            _addonCatalog.value = state.copy(loading = false, loadingMore = false, error = "Catalog not found", hasMore = false)
+            return
+        }
+        val (addon, catalog) = pair
+        val skip = if (reset) 0 else state.nextSkip
+        addonCatalogJob = viewModelScope.launch {
+            val result = runCatching {
+                val extra = LinkedHashMap(state.filters)
+                extra["skip"] = skip.toString()
+                manager.fetchCatalog(addon, catalog, extra, timeoutMs = 30_000L)
+            }
+            val current = _addonCatalog.value
+            // Ignore results from an outdated request (catalog/filters changed meanwhile).
+            if (current.addonId != state.addonId || current.catalogId != state.catalogId || current.filters != state.filters) return@launch
+            result.onSuccess { fetched ->
+                val existing = if (reset) emptyList() else current.items
+                val knownIds = existing.mapTo(HashSet()) { it.id }
+                val fresh = fetched.filter { knownIds.add(it.id) }
+                val merged = existing + fresh
+                val more = fetched.size >= CATALOG_PAGE_SIZE && fresh.isNotEmpty()
+                _addonCatalog.value = current.copy(
+                    items = merged,
+                    loading = false,
+                    loadingMore = false,
+                    error = null,
+                    hasMore = more,
+                    nextSkip = skip + fetched.size
+                )
+            }.onFailure { error ->
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                _addonCatalog.value = current.copy(
+                    loading = false,
+                    loadingMore = false,
+                    error = error.message ?: "error"
+                )
+            }
+        }
+    }
+
+    private companion object {
+        const val CATALOG_PAGE_SIZE = 50
     }
 
     // -----------------------------------------------------------------------------------------

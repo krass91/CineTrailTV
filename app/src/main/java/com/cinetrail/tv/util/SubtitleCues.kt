@@ -10,7 +10,8 @@ data class SubtitleCue(
 private val TIME_LINE = Regex("""^\s*(\d{1,2}):(\d{2}):(\d{2})[.,](\d{1,3})\s*-->\s*(\d{1,2}):(\d{2}):(\d{2})[.,](\d{1,3})""")
 private val SHORT_TIME_LINE = Regex("""^\s*(\d{1,2}):(\d{2})[.,](\d{1,3})\s*-->\s*(\d{1,2}):(\d{2})[.,](\d{1,3})""")
 private val HTML_TAG = Regex("""<[^>]+>""")
-private val ASS_TAG = Regex("""\{\\[^}]*}""")
+// Note: Android's ICU regex engine is strict about a bare closing brace, so it must be escaped.
+private val ASS_TAG = Regex("""\{\\[^}]*\}""")
 
 /**
  * Parses normalized SRT and WebVTT subtitle files into timed cues. Keeps multi-line text,

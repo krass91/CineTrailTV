@@ -58,6 +58,8 @@ import com.cinetrail.tv.ChannelViewModel
 import com.cinetrail.tv.data.AddonMetaPreview
 import com.cinetrail.tv.data.AddonShelf
 import com.cinetrail.tv.data.Film
+import com.cinetrail.tv.data.ImdbCatalogFilter
+import com.cinetrail.tv.data.ImdbCatalogSort
 import com.cinetrail.tv.util.formatRating
 import com.cinetrail.tv.util.localizedGenre
 import kotlinx.coroutines.delay
@@ -176,6 +178,8 @@ fun LibraryScreen(
     onOpenChannel: () -> Unit,
     onOpenDetails: (Film) -> Unit,
     onOpenAddonDetails: (AddonMetaPreview) -> Unit,
+    onOpenAddonCatalog: (addonId: String, catalogType: String, catalogId: String, title: String) -> Unit,
+    onOpenImdbCatalogWithFilter: (ImdbCatalogFilter) -> Unit,
     onOpenImdbCatalog: () -> Unit,
     onOpenLiveTv: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -188,6 +192,7 @@ fun LibraryScreen(
     BackHandler(onBack = onBack)
 
     val addonShelves by addonViewModel.addonShelves.collectAsStateWithLifecycle()
+    val libraryCatalog by viewModel.libraryCatalog.collectAsStateWithLifecycle()
     val currentFilm = state.currentFilm
     val shelves = remember(films, currentFilm?.id, s.language) { buildShelves(films, currentFilm, s) }
     val newestLoadedYear = films.first().year
@@ -237,6 +242,7 @@ fun LibraryScreen(
 
     LaunchedEffect(Unit) {
         viewModel.loadMoreYears(3)
+        viewModel.startLibraryCatalog()
     }
 
     // Focus the channel hero (or the restored poster) once the lazy list has actually been laid out.
@@ -266,6 +272,10 @@ fun LibraryScreen(
         val side = if (compact) 34.dp else 52.dp
         val top = if (compact) 20.dp else 32.dp
         val posterWidth = if (compact) 136.dp else 168.dp
+        val gridColumns = if (compact) 6 else 8
+        val catalogChunks = remember(libraryCatalog.films, gridColumns) {
+            libraryCatalog.films.chunked(gridColumns)
+        }
 
         Column(modifier = Modifier.fillMaxSize()) {
             // Library header.
@@ -364,6 +374,18 @@ fun LibraryScreen(
                                         val latest = viewModel.uiState.value
                                         if (!latest.allYearsLoaded && !latest.loadingMore) viewModel.loadMoreYears(3)
                                     }
+                                },
+                                onSeeAll = {
+                                    val filter = when {
+                                        shelf.key.startsWith("year-") ->
+                                            ImdbCatalogFilter(year = shelf.key.removePrefix("year-").toIntOrNull())
+                                        shelf.key == "top-rated" ->
+                                            ImdbCatalogFilter(sort = ImdbCatalogSort.TOP_RATED)
+                                        shelf.key.startsWith("genre-") ->
+                                            ImdbCatalogFilter(genre = shelf.key.removePrefix("genre-"))
+                                        else -> ImdbCatalogFilter()
+                                    }
+                                    onOpenImdbCatalogWithFilter(filter)
                                 }
                             )
                         }
@@ -386,6 +408,9 @@ fun LibraryScreen(
                                 onFocused = { preview ->
                                     viewModel.onLibraryFocus(shelf.key, preview.id)
                                     if (rowIndex == targetRowIndex && preview.id == targetItemId) initialFocusDone = true
+                                },
+                                onSeeAll = {
+                                    onOpenAddonCatalog(shelf.addonId, shelf.catalogType, shelf.catalogId, shelf.title)
                                 }
                             )
                         }
@@ -406,6 +431,63 @@ fun LibraryScreen(
                         onLoadMore = {
                             if (!state.allYearsLoaded && !state.loadingMore) viewModel.loadMoreYears(4)
                         }
+                    )
+                }
+
+                // Endless full IMDb catalog inside the Library: all 2,000,000+ movies, 50 more
+                // films are appended automatically as you scroll near the bottom.
+                item(key = "library-imdb-catalog-title") {
+                    LibraryImdbCatalogHeader(
+                        count = libraryCatalog.films.size,
+                        compact = compact,
+                        side = side,
+                        strings = s
+                    )
+                }
+                itemsIndexed(
+                    items = catalogChunks,
+                    key = { index, chunk -> "lib-imdb-row-$index-${chunk.firstOrNull()?.id ?: index}" }
+                ) { rowIndex, chunk ->
+                    if (rowIndex >= catalogChunks.lastIndex - 2 && libraryCatalog.hasMore) {
+                        LaunchedEffect(catalogChunks.size) { viewModel.loadMoreLibraryCatalog() }
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = side)
+                            .padding(bottom = if (compact) 10.dp else 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 14.dp)
+                    ) {
+                        chunk.forEach { film ->
+                            val preview = film.toCatalogPreview()
+                            Box(modifier = Modifier.weight(1f)) {
+                                AddonCatalogCard(
+                                    preview = preview,
+                                    compact = compact,
+                                    strings = s,
+                                    onClick = {
+                                        viewModel.onLibraryFocus("imdb-all", film.id)
+                                        onOpenAddonDetails(preview)
+                                    },
+                                    onFocused = {
+                                        viewModel.onLibraryFocus("imdb-all", film.id)
+                                    }
+                                )
+                            }
+                        }
+                        repeat(gridColumns - chunk.size) {
+                            Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
+                item(key = "library-imdb-catalog-footer") {
+                    LibraryImdbCatalogFooter(
+                        state = libraryCatalog,
+                        compact = compact,
+                        side = side,
+                        strings = s,
+                        onLoadMore = { viewModel.loadMoreLibraryCatalog() },
+                        onRetry = { viewModel.retryLibraryCatalog() }
                     )
                 }
             }
@@ -437,7 +519,8 @@ private fun ShelfRow(
     targetFilmIndex: Int,
     targetFocus: FocusRequester,
     onOpenDetails: (Film) -> Unit,
-    onPosterFocused: (Film) -> Unit
+    onPosterFocused: (Film) -> Unit,
+    onSeeAll: () -> Unit
 ) {
     // Each poster appears once per shelf, so a stable id key keeps horizontal focus intact.
     val rowState = rememberLazyListState(
@@ -499,6 +582,8 @@ private fun ShelfRow(
                     )
             )
             Spacer(Modifier.width(12.dp))
+            SeeAllChip(strings = LocalStrings.current, compact = compact, onClick = onSeeAll)
+            Spacer(Modifier.width(10.dp))
             Text(
                 text = shelf.subtitle,
                 color = Palette.TextTertiary,
@@ -507,7 +592,7 @@ private fun ShelfRow(
                 fontSize = if (compact) 11.sp else 12.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = if (compact) 230.dp else 360.dp)
+                modifier = Modifier.widthIn(max = if (compact) 200.dp else 320.dp)
             )
         }
         Spacer(Modifier.height(if (compact) 8.dp else 10.dp))
@@ -909,7 +994,8 @@ private fun AddonShelfRow(
     targetFocus: FocusRequester,
     strings: Strings,
     onClick: (AddonMetaPreview) -> Unit,
-    onFocused: (AddonMetaPreview) -> Unit
+    onFocused: (AddonMetaPreview) -> Unit,
+    onSeeAll: () -> Unit
 ) {
     val rowState = rememberLazyListState(
         initialFirstVisibleItemIndex = if (targetItemId != null) targetItemIndex.coerceAtLeast(0) else 0
@@ -960,6 +1046,8 @@ private fun AddonShelfRow(
                     .background(Brush.horizontalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.Transparent)))
             )
             Spacer(Modifier.width(12.dp))
+            SeeAllChip(strings = strings, compact = compact, onClick = onSeeAll)
+            Spacer(Modifier.width(10.dp))
             Text(
                 text = shelf.subtitle,
                 color = Palette.TextTertiary,
@@ -968,7 +1056,7 @@ private fun AddonShelfRow(
                 fontSize = if (compact) 11.sp else 12.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = if (compact) 250.dp else 380.dp)
+                modifier = Modifier.widthIn(max = if (compact) 200.dp else 320.dp)
             )
         }
         Spacer(Modifier.height(if (compact) 8.dp else 10.dp))
@@ -992,7 +1080,108 @@ private fun AddonShelfRow(
                     onFocused = { onFocused(preview) }
                 )
             }
+            // "See all" tile: opens the full catalog browser with endless scrolling.
+            item(key = "${shelf.key}:see-all") {
+                AddonSeeAllCard(
+                    compact = compact,
+                    width = posterWidth,
+                    strings = strings,
+                    onClick = onSeeAll
+                )
+            }
         }
+    }
+}
+
+@Composable
+private fun AddonSeeAllCard(
+    compact: Boolean,
+    width: androidx.compose.ui.unit.Dp,
+    strings: Strings,
+    onClick: () -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(
+        targetValue = if (focused) 1.045f else 1f,
+        animationSpec = tween(140),
+        label = "see-all-scale"
+    )
+    val shape = RoundedCornerShape(if (compact) 16.dp else 20.dp)
+    val border by animateColorAsState(
+        targetValue = if (focused) Palette.Gold else Color.White.copy(alpha = 0.12f),
+        animationSpec = tween(130),
+        label = "see-all-border"
+    )
+    Column(
+        modifier = Modifier
+            .width(width)
+            .onFocusChanged { focused = it.isFocused }
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                transformOrigin = TransformOrigin(0.5f, 0.45f)
+            }
+            .clickable(onClick = onClick)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(2f / 3f)
+                .clip(shape)
+                .background(
+                    Brush.verticalGradient(
+                        if (focused) listOf(Color(0xFF2A2210), Color(0xFF141017))
+                        else listOf(Color(0xFF1A1424), Color(0xFF0D0B13))
+                    )
+                )
+                .border(if (focused) 2.5.dp else 1.dp, border, shape),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = "→",
+                    color = if (focused) Palette.GoldLight else Palette.Gold,
+                    fontFamily = Montserrat,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = if (compact) 30.sp else 38.sp,
+                    lineHeight = if (compact) 34.sp else 42.sp
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = strings.t("ВСИЧКИ", "SEE ALL"),
+                    color = if (focused) Palette.GoldLight else Palette.TextPrimary,
+                    fontFamily = Montserrat,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = if (compact) 14.sp else 16.sp,
+                    letterSpacing = 1.2.sp,
+                    maxLines = 1
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = strings.t("целият каталог", "full catalog"),
+                    color = Palette.TextSecondary,
+                    fontFamily = Onest,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = if (compact) 10.sp else 11.sp,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    maxLines = 2
+                )
+            }
+        }
+        Spacer(Modifier.height(if (compact) 7.dp else 9.dp))
+        Text(
+            text = strings.t("Отвори целия каталог", "Open the full catalog"),
+            color = if (focused) Palette.GoldLight else Palette.TextSecondary,
+            fontFamily = Onest,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = if (compact) 11.sp else 12.sp,
+            lineHeight = if (compact) 14.sp else 16.sp,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -1365,3 +1554,157 @@ private fun LibraryQuickButton(
         }
     }
 }
+
+@Composable
+private fun SeeAllChip(strings: Strings, compact: Boolean, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(50)
+    Row(
+        modifier = Modifier
+            .height(if (compact) 28.dp else 32.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .clip(shape)
+            .background(if (focused) Palette.Gold else Color(0xFF17130A))
+            .border(if (focused) 2.dp else 1.dp, if (focused) Palette.GoldLight else Palette.Gold.copy(alpha = 0.55f), shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = if (compact) 10.dp else 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = strings.t("??? ?", "MORE ?"),
+            color = if (focused) Color(0xFF1B1300) else Palette.GoldLight,
+            fontFamily = Onest,
+            fontWeight = FontWeight.Bold,
+            fontSize = if (compact) 10.sp else 11.sp,
+            letterSpacing = 0.7.sp,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun LibraryImdbCatalogHeader(count: Int, compact: Boolean, side: androidx.compose.ui.unit.Dp, strings: Strings) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = side)
+            .padding(top = if (compact) 6.dp else 12.dp, bottom = if (compact) 8.dp else 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = strings.t("?????? ????? ?? IMDB", "ALL FILMS FROM IMDb"),
+            color = Palette.Gold,
+            fontFamily = Montserrat,
+            fontWeight = FontWeight.Bold,
+            fontSize = if (compact) 20.sp else 24.sp,
+            lineHeight = if (compact) 25.sp else 30.sp,
+            maxLines = 1
+        )
+        Spacer(Modifier.width(10.dp))
+        GlassPill(
+            background = Palette.Gold.copy(alpha = 0.13f),
+            borderColor = Palette.Gold.copy(alpha = 0.4f),
+            contentPadding = PaddingValues(horizontal = 9.dp, vertical = 3.dp)
+        ) {
+            Text(
+                text = strings.t("2 000 000+ ?????", "2,000,000+ MOVIES"),
+                color = Palette.GoldLight,
+                fontFamily = Onest,
+                fontWeight = FontWeight.Bold,
+                fontSize = 10.sp,
+                letterSpacing = 0.8.sp
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Box(
+            Modifier
+                .weight(1f)
+                .height(1.dp)
+                .background(Brush.horizontalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.Transparent)))
+        )
+        Spacer(Modifier.width(12.dp))
+        if (count > 0) {
+            Text(
+                text = strings.t("$count ????????  ?  ??? ??? ?????", "$count loaded  ?  more on scroll"),
+                color = Palette.TextTertiary,
+                fontFamily = Onest,
+                fontWeight = FontWeight.Medium,
+                fontSize = if (compact) 11.sp else 12.sp,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+private fun LibraryImdbCatalogFooter(
+    state: com.cinetrail.tv.LibraryCatalogUiState,
+    compact: Boolean,
+    side: androidx.compose.ui.unit.Dp,
+    strings: Strings,
+    onLoadMore: () -> Unit,
+    onRetry: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = side)
+            .padding(top = 4.dp, bottom = if (compact) 18.dp else 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        when {
+            state.loadingMore || (state.loading && state.films.isEmpty()) -> {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(color = Palette.Gold, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = strings.t("????????? ??? ????? ?? IMDb?", "Loading more films from IMDb?"),
+                        color = Palette.TextSecondary,
+                        fontFamily = Onest,
+                        fontSize = 13.sp
+                    )
+                }
+            }
+            state.error != null -> {
+                Text(
+                    text = localizeError(strings, state.error.orEmpty()),
+                    color = Palette.Live,
+                    fontFamily = Onest,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+                Spacer(Modifier.height(8.dp))
+                SeeAllChip(strings = strings, compact = compact, onClick = onRetry)
+            }
+            state.hasMore -> {
+                SeeAllChip(strings = strings, compact = compact, onClick = onLoadMore)
+            }
+            state.films.isNotEmpty() -> {
+                Text(
+                    text = strings.t("???? ?? ????????  ?  ${state.films.size} ?????", "End of catalog  ?  ${state.films.size} films"),
+                    color = Palette.TextTertiary,
+                    fontFamily = Onest,
+                    fontSize = 12.sp
+                )
+            }
+        }
+    }
+}
+
+private fun Film.toCatalogPreview(): AddonMetaPreview = AddonMetaPreview(
+    id = id,
+    type = "movie",
+    name = title,
+    poster = posterUrl,
+    posterShape = "poster",
+    background = backdropUrl ?: posterUrl,
+    description = plot.takeIf { it.isNotBlank() },
+    releaseInfo = year.toString(),
+    imdbRating = rating?.let { if (it > 0) String.format(Locale.US, "%.1f", it) else null },
+    genres = genres,
+    addonId = "",
+    addonName = "IMDb",
+    addonLogo = null,
+    catalogId = "imdb-library-catalog"
+)

@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.cinetrail.tv.data.Film
 import com.cinetrail.tv.data.ImdbCatalog
 import com.cinetrail.tv.data.ImdbCatalogFilter
+import com.cinetrail.tv.data.ImdbCatalogSort
 import com.cinetrail.tv.ui.ERROR_GENERIC
 import com.cinetrail.tv.ui.ERROR_NETWORK
 import com.cinetrail.tv.ui.ERROR_NO_TRAILERS
@@ -51,6 +52,16 @@ data class ImdbBrowserUiState(
     val error: String? = null
 )
 
+data class LibraryCatalogUiState(
+    val started: Boolean = false,
+    val loading: Boolean = false,
+    val loadingMore: Boolean = false,
+    val films: List<Film> = emptyList(),
+    val hasMore: Boolean = true,
+    val endCursor: String? = null,
+    val error: String? = null
+)
+
 class ChannelViewModel(application: Application) : AndroidViewModel(application) {
 
     private val catalog = ImdbCatalog(application)
@@ -70,6 +81,11 @@ class ChannelViewModel(application: Application) : AndroidViewModel(application)
     private val _imdbBrowser = MutableStateFlow(ImdbBrowserUiState())
     val imdbBrowser: StateFlow<ImdbBrowserUiState> = _imdbBrowser.asStateFlow()
     private var imdbJob: Job? = null
+
+    /** Endless "all IMDb films" paging shown at the bottom of the Library (2M+ titles). */
+    private val _libraryCatalog = MutableStateFlow(LibraryCatalogUiState())
+    val libraryCatalog: StateFlow<LibraryCatalogUiState> = _libraryCatalog.asStateFlow()
+    private var libraryCatalogJob: Job? = null
 
     private var nextYearIndex = 0
     private var bootstrapJob: Job? = null
@@ -218,6 +234,16 @@ class ChannelViewModel(application: Application) : AndroidViewModel(application)
         if (!current.started && !current.loading) loadImdbPage(reset = true)
     }
 
+    /** Opens the full IMDb catalog screen pre-filtered (used by the "More" button on shelves). */
+    fun openImdbBrowser(filter: ImdbCatalogFilter) {
+        val current = _imdbBrowser.value
+        if (current.filter == filter && current.started && current.films.isNotEmpty()) {
+            openImdbBrowser()
+        } else {
+            setImdbFilter(filter)
+        }
+    }
+
     fun setImdbFilter(filter: ImdbCatalogFilter) {
         if (filter == _imdbBrowser.value.filter && _imdbBrowser.value.started) return
         _imdbBrowser.update { it.copy(filter = filter) }
@@ -225,7 +251,7 @@ class ChannelViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun searchImdb(query: String) {
-        setImdbFilter(_imdbBrowser.value.filter.copy(query = query.trim()))
+        setImdbFilter(_imdbBrowser.value.filter.copy(query = query.trim(), year = null))
     }
 
     fun retryImdb() {
@@ -267,6 +293,67 @@ class ChannelViewModel(application: Application) : AndroidViewModel(application)
                 throw cancel
             } catch (error: Exception) {
                 _imdbBrowser.update {
+                    it.copy(loading = false, loadingMore = false, error = humanError(error))
+                }
+            }
+        }
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // Endless IMDb catalog inside the Library (all 2M+ movies, 50 more on every page)
+    // -----------------------------------------------------------------------------------------
+
+    fun startLibraryCatalog() {
+        val current = _libraryCatalog.value
+        if (!current.started && !current.loading) loadLibraryCatalogPage(reset = true)
+    }
+
+    fun loadMoreLibraryCatalog() {
+        val current = _libraryCatalog.value
+        if (current.loading || current.loadingMore || !current.hasMore) return
+        loadLibraryCatalogPage(reset = false)
+    }
+
+    fun retryLibraryCatalog() {
+        val current = _libraryCatalog.value
+        if (current.loading || current.loadingMore) return
+        if (current.films.isEmpty()) loadLibraryCatalogPage(reset = true) else loadLibraryCatalogPage(reset = false)
+    }
+
+    private fun loadLibraryCatalogPage(reset: Boolean) {
+        val before = _libraryCatalog.value
+        if (!reset && (before.loading || before.loadingMore || !before.hasMore)) return
+        libraryCatalogJob?.cancel()
+        _libraryCatalog.update {
+            if (reset) {
+                it.copy(started = true, loading = true, loadingMore = false, films = emptyList(), hasMore = true, endCursor = null, error = null)
+            } else {
+                it.copy(loadingMore = true, error = null)
+            }
+        }
+        libraryCatalogJob = viewModelScope.launch {
+            try {
+                val page = catalog.searchCatalog(
+                    ImdbCatalogFilter(sort = ImdbCatalogSort.POPULAR),
+                    after = if (reset) null else before.endCursor,
+                    pageSize = 50
+                )
+                _libraryCatalog.update { state ->
+                    val merged = if (reset) page.films else (state.films + page.films).distinctBy { it.id }
+                    state.copy(
+                        loading = false,
+                        loadingMore = false,
+                        films = merged,
+                        // Keep going as long as pages return new titles (the catalog has millions).
+                        hasMore = page.hasMore && page.films.isNotEmpty(),
+                        endCursor = page.endCursor,
+                        error = null
+                    )
+                }
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (error: Exception) {
+                _libraryCatalog.update {
                     it.copy(loading = false, loadingMore = false, error = humanError(error))
                 }
             }

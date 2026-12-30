@@ -178,7 +178,7 @@ fun StreamPlayerScreen(
         DefaultLoadControl.Builder()
             // Start as soon as ~1.5 s is buffered, keep up to a minute ahead, and after a P2P
             // stall wait for a slightly larger cushion before resuming so it doesn't stutter.
-            .setBufferDurationsMs(15_000, 60_000, 1_500, 4_000)
+            .setBufferDurationsMs(15_000, 60_000, 1_500, 5_000)
             .build()
     }
     val exo = remember {
@@ -527,6 +527,8 @@ fun StreamPlayerScreen(
                     if (!sub.file.exists()) return@runCatching emptyList()
                     parseSubtitleCues(sub.file.readText(Charsets.UTF_8), vtt = sub.mimeType == MimeTypes.TEXT_VTT)
                 }.getOrDefault(emptyList())
+            }.also { cues ->
+                android.util.Log.d("CineTrailSubs", "Parsed ${cues.size} subtitle cues from ${sub.file.name} (${sub.mimeType})")
             }
         }
     }
@@ -743,6 +745,22 @@ fun StreamPlayerScreen(
             }
             subtitleSwitching = false
             result.onSuccess { prep ->
+                val cues = withContext(Dispatchers.IO) {
+                    runCatching {
+                        if (!prep.file.exists()) return@runCatching emptyList()
+                        parseSubtitleCues(prep.file.readText(Charsets.UTF_8), vtt = prep.mimeType == MimeTypes.TEXT_VTT)
+                    }.getOrDefault(emptyList())
+                }
+                if (cues.isEmpty()) {
+                    subtitlePanelVisible = false
+                    notice = s.t(
+                        "Файлът със субтитри е празен или в неподдържан формат.",
+                        "The subtitle file is empty or in an unsupported format."
+                    )
+                    showOverlay()
+                    return@onSuccess
+                }
+                subtitleCues = cues
                 preparedSubtitle = prep
                 selectedSubtitleId = choice.id
                 subtitlePanelVisible = false
@@ -989,47 +1007,6 @@ fun StreamPlayerScreen(
             update = { it.player = exo },
             modifier = Modifier.fillMaxSize()
         )
-
-        // Custom subtitle overlay: rendered from the parsed SRT/VTT cues so it always shows
-        // (independent of system locale), uses the configured font size / colour and honours the
-        // manual subtitle delay for perfect sync.
-        if (!subtitlePanelVisible && !audioPanelVisible && !externalPanelVisible && fatalError == null) {
-            val activeCue = remember(positionMs, subtitleDelayMs, subtitleCues) {
-                findActiveCue(subtitleCues, positionMs - subtitleDelayMs)
-            }
-            if (!activeCue.isNullOrBlank()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = side + 24.dp)
-                        .padding(
-                            bottom = if (overlayVisible) {
-                                if (compact) 200.dp else 240.dp
-                            } else {
-                                if (compact) 48.dp else 68.dp
-                            }
-                        ),
-                    contentAlignment = Alignment.BottomCenter
-                ) {
-                    Text(
-                        text = activeCue,
-                        color = subtitleColorValue,
-                        fontFamily = Onest,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = (screenHeightDp * subtitleSizeOption.fraction).sp,
-                        lineHeight = (screenHeightDp * subtitleSizeOption.fraction * 1.22f).sp,
-                        textAlign = TextAlign.Center,
-                        style = androidx.compose.ui.text.TextStyle(
-                            shadow = Shadow(
-                                color = Color.Black,
-                                offset = Offset(0f, 2f),
-                                blurRadius = 8f
-                            )
-                        )
-                    )
-                }
-            }
-        }
 
         if (fatalError == null) {
             // Full-screen ident while torrent metadata / peer connection is being prepared.
@@ -1459,6 +1436,48 @@ fun StreamPlayerScreen(
                             )
                         }
                     }
+                }
+            }
+        }
+
+        // Custom subtitle overlay: rendered on top of the video, the buffering dimmer and the
+        // controls gradient (but below the full-screen panels), so the letters are always visible
+        // regardless of system locale, player overlay state or buffering. Uses the configured
+        // font size / colour and honours the manual subtitle delay for perfect sync.
+        if (!subtitlePanelVisible && !audioPanelVisible && !externalPanelVisible && fatalError == null) {
+            val activeCue = remember(positionMs, subtitleDelayMs, subtitleCues) {
+                findActiveCue(subtitleCues, positionMs - subtitleDelayMs)
+            }
+            if (!activeCue.isNullOrBlank()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = side + 24.dp)
+                        .padding(
+                            bottom = if (overlayVisible) {
+                                if (compact) 200.dp else 240.dp
+                            } else {
+                                if (compact) 48.dp else 68.dp
+                            }
+                        ),
+                    contentAlignment = Alignment.BottomCenter
+                ) {
+                    Text(
+                        text = activeCue,
+                        color = subtitleColorValue,
+                        fontFamily = Onest,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = (screenHeightDp * subtitleSizeOption.fraction).sp,
+                        lineHeight = (screenHeightDp * subtitleSizeOption.fraction * 1.24f).sp,
+                        textAlign = TextAlign.Center,
+                        style = androidx.compose.ui.text.TextStyle(
+                            shadow = Shadow(
+                                color = Color.Black,
+                                offset = Offset(0f, 2f),
+                                blurRadius = 8f
+                            )
+                        )
+                    )
                 }
             }
         }

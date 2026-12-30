@@ -77,6 +77,16 @@ class MainActivity : ComponentActivity() {
                             result.exceptionOrNull()?.printStackTrace()
                         }
                     }
+                    "parse_sub" -> {
+                        val dir = java.io.File(cacheDir, "addon_subtitles")
+                        val f = dir.listFiles()?.filter { it.extension == "srt" || it.extension == "vtt" }?.maxByOrNull { it.lastModified() }
+                        if (f != null) {
+                            val cues = com.cinetrail.tv.util.parseSubtitleCues(f.readText(Charsets.UTF_8), f.extension == "vtt")
+                            Log.i("CineTrailDebug", "parse_sub ${f.name} (${f.length()} bytes): ${cues.size} cues; first=${cues.firstOrNull()}")
+                        } else {
+                            Log.i("CineTrailDebug", "parse_sub: no subtitle files")
+                        }
+                    }
                     "torrent_test" -> {
                         val hash = intent.getStringExtra("hash") ?: "dd8255ecdc7ca55fb0bbf81323d87062db1f6d1c"
                         addonViewModel.debugStartTorrent(hash)

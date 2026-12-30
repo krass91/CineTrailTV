@@ -1,14 +1,14 @@
-# CineTrail TV 2.3.0
+# CineTrail TV 2.4.0
 
 **CineTrail TV** е вградено Android TV приложение с телевизионен канал за филмови трейлъри, пълна библиотека с IMDb каталог и поддръжка на **Stremio / Nuvio добавки** (каталози, метаданни, потоци, субтитри и Live TV). Включва вграден BitTorrent поток плейър (като Stremio) с готови субтитри от OpenSubtitles.
 
-- **Готов APK:** [`CineTrail-TV-2.3.0.apk`](CineTrail-TV-2.3.0.apk) (в корена и в `dist/`)
+- **Готов APK:** [`CineTrail-TV-2.4.0.apk`](CineTrail-TV-2.4.0.apk) (в корена и в `dist/`)
 - **Пакет:** `com.cinetrail.tv`
 - **Версия:** 2.0.0 (versionCode 2)
 - **Android:** 7.0+ (API 24), оптимизирано за Android TV / Google TV / TV box дистанционни
 - **Размер:** ~40,2 MB (42 101 443 байта)
 - **Подпис:** release keystore `app/keystore/cinetrail-release.jks` (APK Signature Scheme v2 + v3)
-- **SHA-256 на APK:** `BD323C262459BD0908200F754F6A3B3FC6A572DBA9E496258D1FDEA422A73885`
+- **SHA-256 на APK:** `D6747BB012B672F0CED1B6C03A0432EC44DEC08A5F3AF0A8C531CD9793838270`
 
 ---
 
@@ -115,14 +115,14 @@
 
 ## Инсталация на Android TV
 
-1. Копирайте `CineTrail-TV-2.3.0.apk` на телевизора/бокса (USB, локална мрежа, Downloader и др.).
+1. Копирайте `CineTrail-TV-2.4.0.apk` на телевизора/бокса (USB, локална мрежа, Downloader и др.).
 2. Разрешете инсталиране от неизвестни източници за файловия мениджър/Downloader.
 3. Инсталирайте и отворете **CineTrail TV**.
 
 Или през ADB:
 
 ```powershell
-adb install -r CineTrail-TV-2.3.0.apk
+adb install -r CineTrail-TV-2.4.0.apk
 adb shell am start -n com.cinetrail.tv/.MainActivity
 ```
 
@@ -174,8 +174,8 @@ CineTrailTV/
 │     └─ res/ (икони, TV банер, шрифтове, тема)
 ├─ tools/make_brand_assets.py
 ├─ screenshots/
-├─ dist/CineTrail-TV-2.3.0.apk
-├─ CineTrail-TV-2.3.0.apk
+├─ dist/CineTrail-TV-2.4.0.apk
+├─ CineTrail-TV-2.4.0.apk
 ├─ build-apk.bat
 └─ README.md
 ```
@@ -195,7 +195,7 @@ $env:JAVA_HOME = "C:\Users\krasi\.gradle\jdks\eclipse_adoptium-21-amd64-windows.
 .\gradlew.bat assembleRelease --console=plain
 ```
 
-Резултат: `app\build\outputs\apk\release\app-release.apk`. `build-apk.bat` го копира като `dist\CineTrail-TV-2.3.0.apk`.
+Резултат: `app\build\outputs\apk\release\app-release.apk`. `build-apk.bat` го копира като `dist\CineTrail-TV-2.4.0.apk`.
 
 ---
 
