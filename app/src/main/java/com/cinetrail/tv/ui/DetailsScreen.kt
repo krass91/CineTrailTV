@@ -46,18 +46,22 @@ import com.cinetrail.tv.util.formatReleaseDate
 import com.cinetrail.tv.util.formatRuntime
 import com.cinetrail.tv.util.genresLine
 
-private const val DETAIL_ACTION_WATCH = 0
-private const val DETAIL_ACTION_BACK = 1
+private const val DETAIL_ACTION_TRAILER = 0
+private const val DETAIL_ACTION_STREAMS = 1
+private const val DETAIL_ACTION_BACK = 2
+private const val DETAIL_ACTION_COUNT = 3
 
 @Composable
 fun DetailsScreen(
     film: Film,
-    onWatch: (Film) -> Unit,
+    onWatchTrailerChannel: (Film) -> Unit,
+    onWatchStreams: () -> Unit,
     onBack: () -> Unit
 ) {
+    val s = LocalStrings.current
     BackHandler(onBack = onBack)
 
-    var selectedAction by remember(film.id) { mutableIntStateOf(DETAIL_ACTION_WATCH) }
+    var selectedAction by remember(film.id) { mutableIntStateOf(DETAIL_ACTION_TRAILER) }
     val rootFocus = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
@@ -74,8 +78,12 @@ fun DetailsScreen(
                 native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_DOWN
         }
         return when (native.keyCode) {
-            AndroidKeyEvent.KEYCODE_DPAD_LEFT, AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> {
-                selectedAction = if (selectedAction == DETAIL_ACTION_WATCH) DETAIL_ACTION_BACK else DETAIL_ACTION_WATCH
+            AndroidKeyEvent.KEYCODE_DPAD_LEFT -> {
+                selectedAction = (selectedAction + DETAIL_ACTION_COUNT - 1) % DETAIL_ACTION_COUNT
+                true
+            }
+            AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> {
+                selectedAction = (selectedAction + 1) % DETAIL_ACTION_COUNT
                 true
             }
             AndroidKeyEvent.KEYCODE_DPAD_CENTER,
@@ -83,7 +91,11 @@ fun DetailsScreen(
             AndroidKeyEvent.KEYCODE_NUMPAD_ENTER,
             AndroidKeyEvent.KEYCODE_SPACE,
             AndroidKeyEvent.KEYCODE_BUTTON_A -> {
-                if (selectedAction == DETAIL_ACTION_WATCH) onWatch(film) else onBack()
+                when (selectedAction) {
+                    DETAIL_ACTION_TRAILER -> onWatchTrailerChannel(film)
+                    DETAIL_ACTION_STREAMS -> onWatchStreams()
+                    DETAIL_ACTION_BACK -> onBack()
+                }
                 true
             }
             AndroidKeyEvent.KEYCODE_DPAD_UP, AndroidKeyEvent.KEYCODE_DPAD_DOWN -> true
@@ -104,8 +116,8 @@ fun DetailsScreen(
         val top = if (compact) 20.dp else 34.dp
         val posterWidth = if (compact) 184.dp else 244.dp
         val gap = if (compact) 26.dp else 38.dp
-        val releaseDate = formatReleaseDate(film.day, film.month, film.year)
-        val runtime = formatRuntime(film.runtimeMinutes)
+        val releaseDate = formatReleaseDate(film.day, film.month, film.year, s.language)
+        val runtime = formatRuntime(film.runtimeMinutes, s.language)
 
         // Full-bleed key art from the trailer itself.
         NetworkImage(
@@ -159,7 +171,7 @@ fun DetailsScreen(
                 Box(Modifier.width(1.dp).height(17.dp).background(Color.White.copy(alpha = 0.2f)))
                 Spacer(Modifier.width(14.dp))
                 Text(
-                    text = "ФИЛМОВА ИНФОРМАЦИЯ",
+                    text = s.t("ФИЛМОВА ИНФОРМАЦИЯ", "FILM INFORMATION"),
                     color = Palette.Gold,
                     fontFamily = Onest,
                     fontWeight = FontWeight.Bold,
@@ -168,7 +180,7 @@ fun DetailsScreen(
                 )
                 Spacer(Modifier.weight(1f))
                 Text(
-                    text = episodeLabel(film),
+                    text = episodeLabel(film, s.language),
                     color = Palette.TextSecondary,
                     fontFamily = Onest,
                     fontWeight = FontWeight.Medium,
@@ -227,7 +239,7 @@ fun DetailsScreen(
                                     .padding(horizontal = 9.dp, vertical = 4.dp)
                             ) {
                                 Text(
-                                    text = "ФИЛМ ${film.yearIndex} / ${film.yearTotal}",
+                                    text = s.t("ФИЛМ ${film.yearIndex} / ${film.yearTotal}", "FILM ${film.yearIndex} / ${film.yearTotal}"),
                                     color = Palette.TextPrimary,
                                     fontFamily = Onest,
                                     fontWeight = FontWeight.Bold,
@@ -240,7 +252,7 @@ fun DetailsScreen(
                     if (!compact && !film.trailerName.isBlank()) {
                         Spacer(Modifier.height(12.dp))
                         Text(
-                            text = "ТРЕЙЛЪР",
+                            text = s.t("ТРЕЙЛЪР", "TRAILER"),
                             color = Palette.Gold,
                             fontFamily = Onest,
                             fontWeight = FontWeight.Bold,
@@ -276,7 +288,7 @@ fun DetailsScreen(
                         if (runtime != null) MetaChip(text = runtime)
                         if (!film.certificate.isNullOrBlank()) MetaChip(text = film.certificate)
                         if (!compact && releaseDate != null) {
-                            MetaChip(text = "Премиера: $releaseDate")
+                            MetaChip(text = s.t("Премиера: $releaseDate", "Release: $releaseDate"))
                         }
                     }
                     Spacer(Modifier.height(if (compact) 8.dp else 14.dp))
@@ -291,7 +303,7 @@ fun DetailsScreen(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
-                    val genres = genresLine(film.genres, 4)
+                    val genres = genresLine(film.genres, 4, s.language)
                     if (genres.isNotBlank()) {
                         Spacer(Modifier.height(if (compact) 4.dp else 6.dp))
                         Text(
@@ -311,13 +323,14 @@ fun DetailsScreen(
                         RatingBadge(
                             rating = film.rating,
                             votes = film.votes,
-                            large = true
+                            large = true,
+                            language = s.language
                         )
                     }
                     if (compact && releaseDate != null) {
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "Премиера: $releaseDate",
+                            text = s.t("Премиера: $releaseDate", "Release: $releaseDate"),
                             color = Palette.TextTertiary,
                             fontFamily = Onest,
                             fontSize = 12.sp
@@ -326,7 +339,7 @@ fun DetailsScreen(
 
                     Spacer(Modifier.height(if (compact) 12.dp else 18.dp))
                     Text(
-                        text = "СЮЖЕТ",
+                        text = s.t("СЮЖЕТ", "PLOT"),
                         color = Palette.Gold,
                         fontFamily = Onest,
                         fontWeight = FontWeight.Bold,
@@ -335,7 +348,7 @@ fun DetailsScreen(
                     )
                     Spacer(Modifier.height(if (compact) 5.dp else 8.dp))
                     Text(
-                        text = film.plot.ifBlank { "Няма налично описание за този филм." },
+                        text = film.plot.ifBlank { s.t("Няма налично описание за този филм.", "No description available for this film.") },
                         color = Palette.TextPrimary.copy(alpha = 0.88f),
                         fontFamily = Onest,
                         fontSize = if (compact) 14.sp else 16.sp,
@@ -347,15 +360,19 @@ fun DetailsScreen(
 
                     Spacer(Modifier.weight(1f))
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         ActionButton(
-                            text = "ГЛЕДАЙ ТВ ФИЛМА",
-                            selected = selectedAction == DETAIL_ACTION_WATCH,
+                            text = s.t("ГЛЕДАЙ ТВ ЕФИРА", "WATCH TV CHANNEL"),
+                            selected = selectedAction == DETAIL_ACTION_TRAILER,
                             primary = true,
                             leadingPlay = true
                         )
                         ActionButton(
-                            text = "НАЗАД",
+                            text = s.t("ГЛЕДАЙ ФИЛМА", "WATCH FILM"),
+                            selected = selectedAction == DETAIL_ACTION_STREAMS
+                        )
+                        ActionButton(
+                            text = s.t("НАЗАД", "BACK"),
                             selected = selectedAction == DETAIL_ACTION_BACK
                         )
                     }
@@ -365,12 +382,12 @@ fun DetailsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(20.dp),
                     ) {
-                        KeyCap("◀ ▶", "Избор")
-                        KeyCap("OK", "Потвърди")
-                        KeyCap("BACK", "Назад")
+                        KeyCap("◀ ▶", s.t("Избор", "Select"))
+                        KeyCap("OK", s.t("Потвърди", "Confirm"))
+                        KeyCap("BACK", s.t("Назад", "Back"))
                         Spacer(Modifier.weight(1f))
                         Text(
-                            text = "Данни и трейлъри: IMDb",
+                            text = s.t("Данни и трейлъри: IMDb", "Data & trailers: IMDb"),
                             color = Palette.TextTertiary,
                             fontFamily = Onest,
                             fontSize = 11.sp,

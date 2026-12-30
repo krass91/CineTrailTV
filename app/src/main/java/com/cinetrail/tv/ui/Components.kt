@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.cinetrail.tv.data.AppLanguage
 import com.cinetrail.tv.data.Film
 import com.cinetrail.tv.util.formatRating
 import com.cinetrail.tv.util.formatVotes
@@ -193,7 +194,8 @@ fun RatingBadge(
     rating: Double?,
     votes: Int? = null,
     large: Boolean = false,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    language: AppLanguage = AppLanguage.BG
 ) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         ImdbBadge(compact = !large)
@@ -217,7 +219,7 @@ fun RatingBadge(
             if (votes != null && votes > 0) {
                 Spacer(Modifier.width(if (large) 14.dp else 9.dp))
                 Text(
-                    text = formatVotes(votes),
+                    text = formatVotes(votes, language),
                     color = Palette.TextSecondary,
                     fontFamily = Onest,
                     fontSize = if (large) 14.sp else 12.sp,
@@ -226,7 +228,7 @@ fun RatingBadge(
             }
         } else {
             Text(
-                text = "Все още без оценка",
+                text = if (language == AppLanguage.BG) "Все още без оценка" else "Not rated yet",
                 color = Palette.TextSecondary,
                 fontFamily = Onest,
                 fontSize = if (large) 16.sp else 14.sp
@@ -464,6 +466,10 @@ fun ActionButton(
     }
 }
 
-fun episodeLabel(film: Film): String {
-    return "Филм ${film.yearIndex} от ${film.yearTotal}"
+fun episodeLabel(film: Film, language: AppLanguage = AppLanguage.BG): String {
+    return if (language == AppLanguage.BG) {
+        "Филм ${film.yearIndex} от ${film.yearTotal}"
+    } else {
+        "Film ${film.yearIndex} of ${film.yearTotal}"
+    }
 }

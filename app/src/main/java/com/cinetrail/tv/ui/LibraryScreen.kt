@@ -51,12 +51,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cinetrail.tv.AddonViewModel
 import com.cinetrail.tv.ChannelUiState
 import com.cinetrail.tv.ChannelViewModel
+import com.cinetrail.tv.data.AddonMetaPreview
+import com.cinetrail.tv.data.AddonShelf
 import com.cinetrail.tv.data.Film
 import com.cinetrail.tv.util.formatRating
 import com.cinetrail.tv.util.localizedGenre
 import kotlinx.coroutines.delay
+import java.util.Locale
 
 private val GENRE_SHELF_ORDER = listOf(
     "Action", "Drama", "Thriller", "Sci-Fi", "Adventure", "Comedy", "Horror",
@@ -74,8 +79,19 @@ private data class Shelf(
     val badge: String? = null
 )
 
+private sealed interface LibraryRow {
+    data object ChannelHero : LibraryRow
+    data object QuickActions : LibraryRow
+    data class BuiltIn(val shelf: Shelf) : LibraryRow
+    data class Addon(val shelf: com.cinetrail.tv.data.AddonShelf) : LibraryRow
+    data object AddonLoading : LibraryRow
+}
+
+private fun filmCountLabel(count: Int, s: Strings): String =
+    if (s.isBg) "$count филма" else if (count == 1) "1 film" else "$count films"
+
 /** Built-in catalog shelves (Plex / Stremio-style), generated from the loaded IMDb programme. */
-private fun buildShelves(films: List<Film>, currentFilm: Film?): List<Shelf> {
+private fun buildShelves(films: List<Film>, currentFilm: Film?, s: Strings): List<Shelf> {
     if (films.isEmpty()) return emptyList()
     val shelves = ArrayList<Shelf>()
 
@@ -84,8 +100,8 @@ private fun buildShelves(films: List<Film>, currentFilm: Film?): List<Shelf> {
         val rotation = films.drop(start) + films.take(start)
         shelves += Shelf(
             key = "live",
-            title = "В ЕФИРА СЕГА",
-            subtitle = "Канал 01  •  текущ и следващи трейлъри",
+            title = s.t("В ЕФИРА СЕГА", "NOW ON AIR"),
+            subtitle = s.t("Канал 01  •  текущ и следващи трейлъри", "Channel 01  •  current and upcoming trailers"),
             films = rotation.take(12),
             live = true
         )
@@ -99,10 +115,10 @@ private fun buildShelves(films: List<Film>, currentFilm: Film?): List<Shelf> {
         shelves += Shelf(
             key = "year-$newestYear",
             title = newestYear.toString(),
-            subtitle = "${newestFilms.size} филма  •  Премиери от $newestYear",
+            subtitle = "${filmCountLabel(newestFilms.size, s)}  •  ${s.t("Премиери от $newestYear", "Releases from $newestYear")}",
             films = newestFilms,
             newest = true,
-            badge = "НАЙ-НОВО"
+            badge = s.t("НАЙ-НОВО", "NEWEST")
         )
     }
 
@@ -114,8 +130,11 @@ private fun buildShelves(films: List<Film>, currentFilm: Film?): List<Shelf> {
     if (topRated.size >= 5) {
         shelves += Shelf(
             key = "top-rated",
-            title = "ТОП ОЦЕНЕНИ",
-            subtitle = "Най-висок IMDb рейтинг  •  ${topRated.size} филма",
+            title = s.t("ТОП ОЦЕНЕНИ", "TOP RATED"),
+            subtitle = s.t(
+                "Най-висок IMDb рейтинг  •  ${topRated.size} филма",
+                "Highest IMDb rating  •  ${topRated.size} films"
+            ),
             films = topRated,
             badge = "IMDb"
         )
@@ -124,13 +143,13 @@ private fun buildShelves(films: List<Film>, currentFilm: Film?): List<Shelf> {
     val genreShelves = GENRE_SHELF_ORDER.mapNotNull { genre ->
         val matches = films.filter { genre in it.genres }
         if (matches.size < 2) return@mapNotNull null
-        val label = localizedGenre(genre)
+        val label = localizedGenre(genre, s.language)
         Shelf(
             key = "genre-$genre",
             title = label.uppercase(),
-            subtitle = "${matches.size} филма  •  Жанров каталог",
+            subtitle = "${filmCountLabel(matches.size, s)}  •  ${s.t("Жанров каталог", "Genre catalog")}",
             films = matches.take(18),
-            badge = "ЖАНР"
+            badge = s.t("ЖАНР", "GENRE")
         )
     }.take(8)
     shelves += genreShelves
@@ -141,7 +160,7 @@ private fun buildShelves(films: List<Film>, currentFilm: Film?): List<Shelf> {
             shelves += Shelf(
                 key = "year-$year",
                 title = year.toString(),
-                subtitle = "${list.size} филма  •  Премиери от $year",
+                subtitle = "${filmCountLabel(list.size, s)}  •  ${s.t("Премиери от $year", "Releases from $year")}",
                 films = list
             )
         }
@@ -152,32 +171,63 @@ private fun buildShelves(films: List<Film>, currentFilm: Film?): List<Shelf> {
 @Composable
 fun LibraryScreen(
     viewModel: ChannelViewModel,
+    addonViewModel: AddonViewModel,
     state: ChannelUiState,
+    onOpenChannel: () -> Unit,
     onOpenDetails: (Film) -> Unit,
+    onOpenAddonDetails: (AddonMetaPreview) -> Unit,
+    onOpenImdbCatalog: () -> Unit,
+    onOpenLiveTv: () -> Unit,
+    onOpenSettings: () -> Unit,
     onBack: () -> Unit
 ) {
+    val s = LocalStrings.current
     val films = state.films
     if (films.isEmpty()) return
 
     BackHandler(onBack = onBack)
 
+    val addonShelves by addonViewModel.addonShelves.collectAsStateWithLifecycle()
     val currentFilm = state.currentFilm
-    val shelves = remember(films, currentFilm?.id) { buildShelves(films, currentFilm) }
+    val shelves = remember(films, currentFilm?.id, s.language) { buildShelves(films, currentFilm, s) }
     val newestLoadedYear = films.first().year
     val oldestLoadedYear = films.last().year
 
-    // Restore the last focused poster when returning from a film's details page.
-    val storedShelfKey = viewModel.libraryFocusShelfKey?.takeIf { key -> shelves.any { it.key == key } }
-    val resolvedShelfKey = storedShelfKey ?: shelves.first().key
-    val targetShelfIndex = shelves.indexOfFirst { it.key == resolvedShelfKey }.coerceAtLeast(0)
-    val targetShelf = shelves[targetShelfIndex]
-    val targetFilmIndex = viewModel.libraryFocusFilmId
-        ?.let { id -> targetShelf.films.indexOfFirst { it.id == id } }
-        ?.takeIf { it >= 0 }
-        ?: 0
-    val targetFilmId = targetShelf.films.getOrNull(targetFilmIndex)?.id
+    val rows = remember(shelves, addonShelves, s.language) {
+        val builtRows = shelves.map { LibraryRow.BuiltIn(it) }
+        val addonRows = addonShelves.shelves.map { LibraryRow.Addon(it) }
+        val insertAt = (shelves.indexOfLast { it.live || it.newest || it.key == "top-rated" } + 1)
+            .coerceIn(0, builtRows.size)
+        val addonBlock = if (addonRows.isEmpty() && addonShelves.loading) listOf(LibraryRow.AddonLoading) else addonRows
+        listOf(LibraryRow.ChannelHero, LibraryRow.QuickActions) +
+            builtRows.take(insertAt) + addonBlock + builtRows.drop(insertAt)
+    }
 
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = targetShelfIndex)
+    // Resolve initial focus from the last focused poster (built-in or addon shelf).
+    val storedKey = viewModel.libraryFocusShelfKey
+    val storedItemId = viewModel.libraryFocusFilmId
+    val builtTargetShelf = shelves.firstOrNull { it.key == storedKey }
+    val addonTargetShelf = addonShelves.shelves.firstOrNull { it.key == storedKey }
+    val fallbackRowIndex = rows.indexOfFirst { it is LibraryRow.ChannelHero }.coerceAtLeast(0)
+    val targetRowIndex = when {
+        builtTargetShelf != null ->
+            rows.indexOfFirst { it is LibraryRow.BuiltIn && it.shelf.key == builtTargetShelf.key }.takeIf { it >= 0 } ?: fallbackRowIndex
+        addonTargetShelf != null ->
+            rows.indexOfFirst { it is LibraryRow.Addon && it.shelf.key == addonTargetShelf.key }.takeIf { it >= 0 } ?: fallbackRowIndex
+        else -> fallbackRowIndex
+    }
+    val targetItemIndex = when (val row = rows.getOrNull(targetRowIndex)) {
+        is LibraryRow.BuiltIn -> storedItemId?.let { id -> row.shelf.films.indexOfFirst { it.id == id } }?.takeIf { it >= 0 } ?: 0
+        is LibraryRow.Addon -> storedItemId?.let { id -> row.shelf.items.indexOfFirst { it.id == id } }?.takeIf { it >= 0 } ?: 0
+        else -> 0
+    }
+    val targetItemId: String? = when (val row = rows.getOrNull(targetRowIndex)) {
+        is LibraryRow.BuiltIn -> row.shelf.films.getOrNull(targetItemIndex)?.id
+        is LibraryRow.Addon -> row.shelf.items.getOrNull(targetItemIndex)?.id
+        else -> null
+    }
+
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = targetRowIndex)
     val targetFocus = remember { FocusRequester() }
     var initialFocusDone by remember { mutableStateOf(false) }
 
@@ -185,10 +235,22 @@ fun LibraryScreen(
         viewModel.loadMoreYears(3)
     }
 
+    // Focus the channel hero (or the restored poster) once the lazy list has actually been laid out.
+    LaunchedEffect(targetRowIndex, rows.size) {
+        var attempts = 0
+        while (!initialFocusDone && attempts < 24) {
+            delay(160)
+            runCatching { targetFocus.requestFocus() }
+            attempts++
+            if (initialFocusDone) break
+        }
+        if (!initialFocusDone) initialFocusDone = true
+    }
+
     LaunchedEffect(Unit) {
-        delay(260)
-        runCatching { targetFocus.requestFocus() }
-        initialFocusDone = true
+        if (addonShelves.shelves.isEmpty() && addonShelves.errors.isNotEmpty()) {
+            addonViewModel.refreshAddonShelves()
+        }
     }
 
     BoxWithConstraints(
@@ -218,7 +280,7 @@ fun LibraryScreen(
                 Box(Modifier.width(1.dp).height(17.dp).background(Color.White.copy(alpha = 0.2f)))
                 Spacer(Modifier.width(14.dp))
                 Text(
-                    text = "БИБЛИОТЕКА",
+                    text = s.t("БИБЛИОТЕКА", "LIBRARY"),
                     color = Palette.Gold,
                     fontFamily = Onest,
                     fontWeight = FontWeight.Bold,
@@ -227,7 +289,10 @@ fun LibraryScreen(
                 )
                 Spacer(Modifier.weight(1f))
                 Text(
-                    text = "${films.size} филма  •  ${state.loadedYears.size} год.  •  $newestLoadedYear → $oldestLoadedYear",
+                    text = s.t(
+                        "${films.size} филма  •  ${state.loadedYears.size} год.  •  $newestLoadedYear → $oldestLoadedYear",
+                        "${films.size} films  •  ${state.loadedYears.size} yrs  •  $newestLoadedYear → $oldestLoadedYear"
+                    ),
                     color = Palette.TextSecondary,
                     fontFamily = Onest,
                     fontSize = 12.sp,
@@ -243,30 +308,86 @@ fun LibraryScreen(
                 contentPadding = PaddingValues(top = if (compact) 2.dp else 6.dp, bottom = if (compact) 12.dp else 20.dp)
             ) {
                 itemsIndexed(
-                    items = shelves,
-                    key = { _, shelf -> shelf.key }
-                ) { shelfIndex, shelf ->
-                    ShelfRow(
-                        shelf = shelf,
-                        currentFilmId = currentFilm?.id,
-                        compact = compact,
-                        posterWidth = posterWidth,
-                        side = side,
-                        targetFilmId = if (!initialFocusDone && shelf.key == resolvedShelfKey) targetFilmId else null,
-                        targetFilmIndex = targetFilmIndex,
-                        targetFocus = targetFocus,
-                        onOpenDetails = { film ->
-                            viewModel.onLibraryFocus(shelf.key, film.id)
-                            onOpenDetails(film)
-                        },
-                        onPosterFocused = { film ->
-                            viewModel.onLibraryFocus(shelf.key, film.id)
-                            if (shelfIndex >= shelves.lastIndex - 1) {
-                                val latest = viewModel.uiState.value
-                                if (!latest.allYearsLoaded && !latest.loadingMore) viewModel.loadMoreYears(3)
-                            }
+                    items = rows,
+                    key = { _, row ->
+                        when (row) {
+                            LibraryRow.ChannelHero -> "channel-hero"
+                            LibraryRow.QuickActions -> "quick-actions"
+                            is LibraryRow.BuiltIn -> row.shelf.key
+                            is LibraryRow.Addon -> row.shelf.key
+                            LibraryRow.AddonLoading -> "addon-shelves-loading"
                         }
-                    )
+                    }
+                ) { rowIndex, row ->
+                    when (row) {
+                        LibraryRow.ChannelHero -> ChannelHeroCard(
+                            compact = compact,
+                            side = side,
+                            strings = s,
+                            focusRequester = if (rowIndex == targetRowIndex) targetFocus else null,
+                            onFocused = { initialFocusDone = true },
+                            onClick = onOpenChannel
+                        )
+
+                        LibraryRow.QuickActions -> LibraryQuickActions(
+                            compact = compact,
+                            side = side,
+                            strings = s,
+                            onOpenImdbCatalog = onOpenImdbCatalog,
+                            onOpenLiveTv = onOpenLiveTv,
+                            onOpenSettings = onOpenSettings
+                        )
+
+                        is LibraryRow.BuiltIn -> {
+                            val shelf = row.shelf
+                            ShelfRow(
+                                shelf = shelf,
+                                currentFilmId = currentFilm?.id,
+                                compact = compact,
+                                posterWidth = posterWidth,
+                                side = side,
+                                targetFilmId = if (rowIndex == targetRowIndex) targetItemId else null,
+                                targetFilmIndex = targetItemIndex,
+                                targetFocus = targetFocus,
+                                onOpenDetails = { film ->
+                                    viewModel.onLibraryFocus(shelf.key, film.id)
+                                    onOpenDetails(film)
+                                },
+                                onPosterFocused = { film ->
+                                    viewModel.onLibraryFocus(shelf.key, film.id)
+                                    if (rowIndex == targetRowIndex && film.id == targetItemId) initialFocusDone = true
+                                    if (rowIndex >= rows.lastIndex - 2) {
+                                        val latest = viewModel.uiState.value
+                                        if (!latest.allYearsLoaded && !latest.loadingMore) viewModel.loadMoreYears(3)
+                                    }
+                                }
+                            )
+                        }
+
+                        is LibraryRow.Addon -> {
+                            val shelf = row.shelf
+                            AddonShelfRow(
+                                shelf = shelf,
+                                compact = compact,
+                                posterWidth = posterWidth,
+                                side = side,
+                                targetItemId = if (rowIndex == targetRowIndex) targetItemId else null,
+                                targetItemIndex = targetItemIndex,
+                                targetFocus = targetFocus,
+                                strings = s,
+                                onClick = { preview ->
+                                    viewModel.onLibraryFocus(shelf.key, preview.id)
+                                    onOpenAddonDetails(preview)
+                                },
+                                onFocused = { preview ->
+                                    viewModel.onLibraryFocus(shelf.key, preview.id)
+                                    if (rowIndex == targetRowIndex && preview.id == targetItemId) initialFocusDone = true
+                                }
+                            )
+                        }
+
+                        LibraryRow.AddonLoading -> AddonShelvesLoadingRow(side, compact, s)
+                    }
                 }
 
                 item(key = "library-footer") {
@@ -287,10 +408,10 @@ fun LibraryScreen(
 
             HintBar(
                 items = listOf(
-                    "◀ ▶" to "Поредица",
-                    "▲ ▼" to "Каталози",
-                    "OK" to "Информация и оценка",
-                    "BACK" to "Към ефира"
+                    "◀ ▶" to s.t("Поредица", "Row"),
+                    "▲ ▼" to s.t("Каталози", "Catalogs"),
+                    "OK" to s.t("Информация", "Details"),
+                    "BACK" to s.t("Към ефира", "Back to channel")
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -421,6 +542,7 @@ private fun PosterCard(
     onClick: () -> Unit,
     onFocused: () -> Unit
 ) {
+    val s = LocalStrings.current
     var focused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
         targetValue = if (focused) 1.045f else 1f,
@@ -517,7 +639,7 @@ private fun PosterCard(
         Spacer(Modifier.height(2.dp))
         if (focused) {
             Text(
-                text = "OK  •  Информация и оценка",
+                text = s.t("OK  •  Информация и оценка", "OK  •  Details & rating"),
                 color = Palette.GoldLight,
                 fontFamily = Onest,
                 fontWeight = FontWeight.Bold,
@@ -527,7 +649,7 @@ private fun PosterCard(
                 overflow = TextOverflow.Ellipsis
             )
         } else {
-            val genre = film.genres.firstOrNull()?.let { localizedGenre(it) }
+            val genre = film.genres.firstOrNull()?.let { localizedGenre(it, s.language) }
             val meta = listOfNotNull(film.year.toString(), genre, if (compact) null else formatRating(film.rating).takeIf { film.hasRating }).joinToString("  •  ")
             Text(
                 text = meta,
@@ -604,6 +726,7 @@ private fun PosterScorePill(rating: Double?) {
 
 @Composable
 private fun PosterLiveBadge() {
+    val s = LocalStrings.current
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
@@ -615,7 +738,7 @@ private fun PosterLiveBadge() {
         Box(Modifier.size(5.dp).clip(CircleShape).background(Palette.Live))
         Spacer(Modifier.width(4.dp))
         Text(
-            text = "В ЕФИРА",
+            text = s.t("В ЕФИРА", "ON AIR"),
             color = Palette.TextPrimary,
             fontFamily = Onest,
             fontWeight = FontWeight.Bold,
@@ -638,6 +761,7 @@ private fun LibraryFooter(
     side: androidx.compose.ui.unit.Dp,
     onLoadMore: () -> Unit
 ) {
+    val s = LocalStrings.current
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(16.dp)
     val borderColor by animateColorAsState(
@@ -673,9 +797,12 @@ private fun LibraryFooter(
             }
             Text(
                 text = when {
-                    loading -> "Зареждаме още каталози от IMDb…"
-                    allLoaded -> "Край на библиотеката  •  Всички години от $newestYear до $oldestYear са вътре"
-                    else -> "Зареди още каталози  •  по-стари години"
+                    loading -> s.t("Зареждаме още каталози от IMDb…", "Loading more catalogs from IMDb…")
+                    allLoaded -> s.t(
+                        "Край на библиотеката  •  Всички години от $newestYear до $oldestYear са вътре",
+                        "End of library  •  All years from $newestYear to $oldestYear are included"
+                    )
+                    else -> s.t("Зареди още каталози  •  по-стари години", "Load more catalogs  •  older years")
                 },
                 color = if (allLoaded) Palette.TextTertiary else Palette.TextPrimary,
                 fontFamily = Onest,
@@ -699,7 +826,10 @@ private fun LibraryFooter(
         if (!error.isNullOrBlank()) {
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "$error Натисни OK за нов опит.",
+                text = s.t(
+                    "${localizeError(s, error.orEmpty())} Натисни OK за нов опит.",
+                    "${localizeError(s, error.orEmpty())} Press OK to try again."
+                ),
                 color = Palette.Live,
                 fontFamily = Onest,
                 fontSize = 12.sp,
@@ -708,11 +838,525 @@ private fun LibraryFooter(
         } else if (!allLoaded && !loading) {
             Spacer(Modifier.height(3.dp))
             Text(
-                text = "Каталозите са вградени в приложението – не са нужни добавки.",
+                text = s.t(
+                    "Каталозите са вградени в приложението – не са нужни добавки.",
+                    "The catalogs are built into the app – no addons required."
+                ),
                 color = Palette.TextTertiary,
                 fontFamily = Onest,
                 fontSize = 11.sp,
                 lineHeight = 15.sp
+            )
+        }
+    }
+}
+
+@Composable
+private fun AddonShelvesLoadingRow(
+    side: androidx.compose.ui.unit.Dp,
+    compact: Boolean,
+    strings: Strings
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = side, vertical = if (compact) 8.dp else 12.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = strings.t("КАТАЛОЗИ ОТ ДОБАВКИ", "ADDON CATALOGS"),
+                color = Palette.TextPrimary,
+                fontFamily = Montserrat,
+                fontWeight = FontWeight.Bold,
+                fontSize = if (compact) 18.sp else 21.sp,
+                lineHeight = 24.sp
+            )
+            Spacer(Modifier.width(12.dp))
+            CircularProgressIndicator(color = Palette.Gold, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(9.dp))
+            Text(
+                text = strings.t("Зареждаме каталозите…", "Loading catalogs…"),
+                color = Palette.TextSecondary,
+                fontFamily = Onest,
+                fontSize = 12.sp
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = strings.t(
+                "Каталозите идват от инсталираните Stremio / Nuvio добавки (Cinemeta и др.).",
+                "Catalogs come from the installed Stremio / Nuvio addons (Cinemeta and others)."
+            ),
+            color = Palette.TextTertiary,
+            fontFamily = Onest,
+            fontSize = 12.sp
+        )
+    }
+}
+
+@Composable
+private fun AddonShelfRow(
+    shelf: AddonShelf,
+    compact: Boolean,
+    posterWidth: androidx.compose.ui.unit.Dp,
+    side: androidx.compose.ui.unit.Dp,
+    targetItemId: String?,
+    targetItemIndex: Int,
+    targetFocus: FocusRequester,
+    strings: Strings,
+    onClick: (AddonMetaPreview) -> Unit,
+    onFocused: (AddonMetaPreview) -> Unit
+) {
+    val rowState = rememberLazyListState(
+        initialFirstVisibleItemIndex = if (targetItemId != null) targetItemIndex.coerceAtLeast(0) else 0
+    )
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = if (compact) 14.dp else 22.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = side, vertical = if (compact) 4.dp else 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = shelf.title,
+                color = Palette.TextPrimary,
+                fontFamily = Montserrat,
+                fontWeight = FontWeight.Bold,
+                fontSize = if (compact) 20.sp else 24.sp,
+                lineHeight = if (compact) 25.sp else 30.sp,
+                letterSpacing = (-0.1).sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.width(10.dp))
+            GlassPill(
+                background = Palette.Gold.copy(alpha = 0.13f),
+                borderColor = Palette.Gold.copy(alpha = 0.4f),
+                contentPadding = PaddingValues(horizontal = 9.dp, vertical = 3.dp)
+            ) {
+                Text(
+                    text = strings.t("ДОБАВКА", "ADDON"),
+                    color = Palette.GoldLight,
+                    fontFamily = Onest,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 10.sp,
+                    lineHeight = 12.sp,
+                    letterSpacing = 1.0.sp
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Box(
+                Modifier
+                    .weight(1f)
+                    .height(1.dp)
+                    .background(Brush.horizontalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.Transparent)))
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = shelf.subtitle,
+                color = Palette.TextTertiary,
+                fontFamily = Onest,
+                fontWeight = FontWeight.Medium,
+                fontSize = if (compact) 11.sp else 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = if (compact) 250.dp else 380.dp)
+            )
+        }
+        Spacer(Modifier.height(if (compact) 8.dp else 10.dp))
+        LazyRow(
+            state = rowState,
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = side, vertical = if (compact) 2.dp else 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 16.dp)
+        ) {
+            itemsIndexed(
+                items = shelf.items,
+                key = { _, preview -> "${shelf.key}:${preview.id}" }
+            ) { _, preview ->
+                AddonPosterCard(
+                    preview = preview,
+                    compact = compact,
+                    width = posterWidth,
+                    focusRequester = if (targetItemId == preview.id) targetFocus else null,
+                    strings = strings,
+                    onClick = { onClick(preview) },
+                    onFocused = { onFocused(preview) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddonPosterCard(
+    preview: AddonMetaPreview,
+    compact: Boolean,
+    width: androidx.compose.ui.unit.Dp,
+    focusRequester: FocusRequester?,
+    strings: Strings,
+    onClick: () -> Unit,
+    onFocused: () -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(
+        targetValue = if (focused) 1.045f else 1f,
+        animationSpec = tween(140),
+        label = "addon-poster-scale"
+    )
+    val shape = RoundedCornerShape(if (compact) 12.dp else 14.dp)
+    val borderColor by animateColorAsState(
+        targetValue = if (focused) Palette.Gold else Color.White.copy(alpha = 0.10f),
+        animationSpec = tween(130),
+        label = "addon-poster-border"
+    )
+    Column(
+        modifier = Modifier
+            .width(width)
+            .zIndex(if (focused) 1f else 0f)
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .onFocusChanged {
+                focused = it.isFocused
+                if (it.isFocused) onFocused()
+            }
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                transformOrigin = TransformOrigin(0.5f, 0.42f)
+            }
+            .clickable(onClick = onClick)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(2f / 3f)
+                .clip(shape)
+                .background(Palette.Surface)
+        ) {
+            NetworkImage(
+                url = preview.poster ?: preview.background,
+                contentDescription = preview.name,
+                modifier = Modifier.fillMaxSize(),
+                width = 420,
+                placeholderMarkSize = if (compact) 30.dp else 38.dp
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(if (compact) 54.dp else 68.dp)
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.66f))))
+            )
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .fillMaxWidth()
+                    .padding(if (compact) 7.dp else 9.dp)
+            ) {
+                val rating = preview.ratingValue
+                if (rating != null && rating > 0.0) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(Palette.ImdbYellow)
+                            .padding(horizontal = 6.dp, vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "IMDb",
+                            color = Color(0xFF0B0B0B),
+                            fontFamily = Onest,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 9.sp,
+                            lineHeight = 12.sp
+                        )
+                        Spacer(Modifier.width(3.dp))
+                        Text(
+                            text = formatRating(rating),
+                            color = Color(0xFF0B0B0B),
+                            fontFamily = Onest,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            lineHeight = 13.sp
+                        )
+                    }
+                } else if (!preview.addonName.isBlank()) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(Color(0xD90B0D13))
+                            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(7.dp))
+                            .padding(horizontal = 7.dp, vertical = 3.dp)
+                    ) {
+                        Text(
+                            text = preview.addonName.uppercase(Locale.getDefault()),
+                            color = Palette.GoldLight,
+                            fontFamily = Onest,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 9.sp,
+                            lineHeight = 12.sp,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .border(if (focused) 2.5.dp else 1.dp, borderColor, shape)
+            )
+        }
+        Spacer(Modifier.height(if (compact) 6.dp else 8.dp))
+        Text(
+            text = preview.name,
+            color = if (focused) Palette.TextPrimary else Palette.TextPrimary.copy(alpha = 0.9f),
+            fontFamily = Onest,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = if (compact) 13.sp else 15.sp,
+            lineHeight = if (compact) 17.sp else 19.sp,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.height(if (compact) 35.dp else 40.dp)
+        )
+        Spacer(Modifier.height(2.dp))
+        if (focused) {
+            Text(
+                text = strings.t("OK  •  Информация и потоци", "OK  •  Details & streams"),
+                color = Palette.GoldLight,
+                fontFamily = Onest,
+                fontWeight = FontWeight.Bold,
+                fontSize = if (compact) 10.sp else 11.sp,
+                lineHeight = 14.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        } else {
+            val genre = preview.genres.firstOrNull()?.let { localizedGenre(it, strings.language) }
+            val meta = listOfNotNull(preview.yearText, genre).joinToString("  •  ")
+            Text(
+                text = meta,
+                color = Palette.TextTertiary,
+                fontFamily = Onest,
+                fontWeight = FontWeight.Medium,
+                fontSize = if (compact) 10.sp else 11.sp,
+                lineHeight = 14.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun ChannelHeroCard(
+    compact: Boolean,
+    side: androidx.compose.ui.unit.Dp,
+    strings: Strings,
+    focusRequester: FocusRequester?,
+    onFocused: () -> Unit,
+    onClick: () -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(if (compact) 18.dp else 22.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .padding(horizontal = side, vertical = if (compact) 6.dp else 8.dp)
+            .onFocusChanged {
+                focused = it.isFocused
+                if (it.isFocused) onFocused()
+            }
+            .clip(shape)
+            .background(
+                Brush.horizontalGradient(
+                    if (focused) listOf(Color(0xFF33270D), Color(0xFF1B1D29), Color(0xFF12141D))
+                    else listOf(Color(0xFF221B0C), Color(0xFF151721), Color(0xFF0D0F16))
+                )
+            )
+            .border(
+                if (focused) 2.5.dp else 1.dp,
+                if (focused) Palette.GoldLight else Palette.Gold.copy(alpha = 0.38f),
+                shape
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = if (compact) 18.dp else 24.dp, vertical = if (compact) 12.dp else 16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // Big gold play icon with a red LIVE dot.
+        Box(
+            modifier = Modifier
+                .size(if (compact) 54.dp else 64.dp)
+                .clip(CircleShape)
+                .background(BrandGoldGradient),
+            contentAlignment = Alignment.Center
+        ) {
+            PlayGlyph(color = Color(0xFF1B1300), size = if (compact) 24.dp else 28.dp)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .size(if (compact) 14.dp else 16.dp)
+                    .clip(CircleShape)
+                    .background(Palette.Live)
+                    .border(2.dp, Color(0xFF221B0C), CircleShape)
+            )
+        }
+        Spacer(Modifier.width(if (compact) 15.dp else 19.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = strings.t("ТЕЛЕВИЗИОНЕН КАНАЛ С ТРЕЙЛЪРИ", "TRAILER TV CHANNEL"),
+                    color = Palette.TextPrimary,
+                    fontFamily = Montserrat,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = if (compact) 18.sp else 22.sp,
+                    lineHeight = if (compact) 22.sp else 27.sp,
+                    letterSpacing = 0.2.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = strings.t(
+                    "В ефир: 2026 → 1950  •  нов трейлър автоматично  •  гледай като телевизия",
+                    "On air: 2026 → 1950  •  trailers switch automatically  •  watch it like TV"
+                ),
+                color = Palette.TextSecondary,
+                fontFamily = Onest,
+                fontSize = if (compact) 11.sp else 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        GlassPill(
+            background = if (focused) Palette.Gold else Palette.Gold.copy(alpha = 0.14f),
+            borderColor = if (focused) Palette.GoldLight else Palette.Gold.copy(alpha = 0.45f),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+        ) {
+            Text(
+                text = strings.t("ГЛЕДАЙ КАНАЛА", "WATCH CHANNEL"),
+                color = if (focused) Color(0xFF1B1300) else Palette.GoldLight,
+                fontFamily = Onest,
+                fontWeight = FontWeight.Bold,
+                fontSize = if (compact) 11.sp else 12.sp,
+                letterSpacing = 0.8.sp,
+                maxLines = 1
+            )
+            Spacer(Modifier.width(7.dp))
+            PlayGlyph(color = if (focused) Color(0xFF1B1300) else Palette.GoldLight, size = 11.dp)
+        }
+    }
+}
+
+@Composable
+private fun LibraryQuickActions(
+    compact: Boolean,
+    side: androidx.compose.ui.unit.Dp,
+    strings: Strings,
+    onOpenImdbCatalog: () -> Unit,
+    onOpenLiveTv: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = side, end = side, top = if (compact) 4.dp else 6.dp, bottom = if (compact) 10.dp else 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 12.dp)
+    ) {
+        LibraryQuickButton(
+            title = strings.t("IMDb КАТАЛОГ", "IMDb CATALOG"),
+            subtitle = strings.t("2 000 000+ филма", "2,000,000+ films"),
+            compact = compact,
+            modifier = Modifier.weight(1f),
+            onClick = onOpenImdbCatalog
+        )
+        LibraryQuickButton(
+            title = "LIVE TV",
+            subtitle = strings.t("Канали от добавки", "Addon channels"),
+            compact = compact,
+            modifier = Modifier.weight(1f),
+            onClick = onOpenLiveTv
+        )
+        LibraryQuickButton(
+            title = strings.t("НАСТРОЙКИ", "SETTINGS"),
+            subtitle = strings.t("Профили, език, добавки", "Profiles, language, addons"),
+            compact = compact,
+            modifier = Modifier.weight(1f),
+            onClick = onOpenSettings
+        )
+    }
+}
+
+@Composable
+private fun LibraryQuickButton(
+    title: String,
+    subtitle: String,
+    compact: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(if (compact) 13.dp else 15.dp)
+    val background by animateColorAsState(
+        targetValue = if (focused) Color(0xFF1A1D2A) else Color(0xFF0D0F16),
+        animationSpec = tween(120),
+        label = "quick-bg"
+    )
+    val border by animateColorAsState(
+        targetValue = if (focused) Palette.Gold else Color(0xFF20232F),
+        animationSpec = tween(120),
+        label = "quick-border"
+    )
+    Row(
+        modifier = modifier
+            .onFocusChanged { focused = it.isFocused }
+            .clip(shape)
+            .background(background)
+            .border(if (focused) 2.dp else 1.dp, border, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = if (compact) 12.dp else 15.dp, vertical = if (compact) 8.dp else 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(if (compact) 28.dp else 32.dp)
+                .clip(RoundedCornerShape(9.dp))
+                .background(Palette.Gold.copy(alpha = if (focused) 0.24f else 0.12f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = title.take(1).uppercase(),
+                color = Palette.GoldLight,
+                fontFamily = Montserrat,
+                fontWeight = FontWeight.Bold,
+                fontSize = if (compact) 13.sp else 15.sp
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                color = if (focused) Palette.GoldLight else Palette.TextPrimary,
+                fontFamily = Onest,
+                fontWeight = FontWeight.Bold,
+                fontSize = if (compact) 12.sp else 14.sp,
+                letterSpacing = 0.6.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = subtitle,
+                color = Palette.TextTertiary,
+                fontFamily = Onest,
+                fontSize = if (compact) 9.sp else 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

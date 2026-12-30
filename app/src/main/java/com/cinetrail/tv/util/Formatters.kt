@@ -1,5 +1,6 @@
 package com.cinetrail.tv.util
 
+import com.cinetrail.tv.data.AppLanguage
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -12,12 +13,28 @@ private val MONTHS_BG = arrayOf(
     "юли", "август", "септември", "октомври", "ноември", "декември"
 )
 
+private val MONTHS_EN = arrayOf(
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December"
+)
+
 fun formatRating(rating: Double?): String {
     if (rating == null || rating <= 0.0) return "—"
     return String.format(US, "%.1f", rating)
 }
 
-fun formatVotes(votes: Int): String {
+fun formatVotes(votes: Int, language: AppLanguage = AppLanguage.BG): String {
+    if (language != AppLanguage.BG) {
+        if (votes <= 0) return "no votes"
+        if (votes == 1) return "1 vote"
+        if (votes < 1000) return "$votes votes"
+        return when {
+            votes >= 1_000_000 -> "${String.format(US, "%.1f", votes / 1_000_000.0).removeSuffix(".0")}M votes"
+            votes >= 100_000 -> "${votes / 1000}K votes"
+            votes >= 10_000 -> "${String.format(US, "%.0f", votes / 1000.0)}K votes"
+            else -> "${String.format(US, "%.1f", votes / 1000.0).removeSuffix(".0")}K votes"
+        }
+    }
     if (votes <= 0) return "без гласове"
     if (votes == 1) return "1 глас"
     if (votes < 1000) return "$votes гласа"
@@ -32,21 +49,34 @@ fun formatVotes(votes: Int): String {
     }
 }
 
-fun formatRuntime(minutes: Int?): String? {
+fun formatRuntime(minutes: Int?, language: AppLanguage = AppLanguage.BG): String? {
     if (minutes == null || minutes <= 0) return null
     val hours = minutes / 60
     val rest = minutes % 60
-    return when {
-        hours <= 0 -> "$rest мин"
-        rest == 0 -> "$hours ч"
-        else -> "$hours ч $rest мин"
+    return if (language != AppLanguage.BG) {
+        when {
+            hours <= 0 -> "$rest min"
+            rest == 0 -> "$hours h"
+            else -> "$hours h $rest min"
+        }
+    } else {
+        when {
+            hours <= 0 -> "$rest мин"
+            rest == 0 -> "$hours ч"
+            else -> "$hours ч $rest мин"
+        }
     }
 }
 
-fun formatReleaseDate(day: Int?, month: Int?, year: Int): String? {
+fun formatReleaseDate(day: Int?, month: Int?, year: Int, language: AppLanguage = AppLanguage.BG): String? {
     if (year <= 0) return null
-    val monthName = month?.takeIf { it in 1..12 }?.let { MONTHS_BG[it - 1] } ?: return "$year г."
-    return if (day != null && day in 1..31) "$day $monthName $year г." else "$monthName $year г."
+    val months = if (language != AppLanguage.BG) MONTHS_EN else MONTHS_BG
+    val monthName = month?.takeIf { it in 1..12 }?.let { months[it - 1] }
+        ?: return if (language == AppLanguage.EN) "$year" else "$year г."
+    return when {
+        day != null && day in 1..31 -> if (language == AppLanguage.EN) "$day $monthName $year" else "$day $monthName $year г."
+        else -> if (language == AppLanguage.EN) "$monthName $year" else "$monthName $year г."
+    }
 }
 
 private val GENRES_BG = mapOf(
@@ -72,20 +102,25 @@ private val GENRES_BG = mapOf(
     "Sport" to "Спорт",
     "Thriller" to "Трилър",
     "War" to "Военен",
-    "Western" to "Уестърн"
+    "Western" to "Уестърн",
+    "Reality-TV" to "Риалити",
+    "Talk-Show" to "Токшоу",
+    "Game-Show" to "ТВ игра",
+    "News" to "Новини"
 )
 
-fun localizedGenre(genre: String): String = GENRES_BG[genre] ?: genre
+fun localizedGenre(genre: String, language: AppLanguage = AppLanguage.BG): String =
+    if (language != AppLanguage.BG) genre else GENRES_BG[genre] ?: genre
 
-fun genresLine(genres: List<String>, max: Int = 3): String {
+fun genresLine(genres: List<String>, max: Int = 3, language: AppLanguage = AppLanguage.BG): String {
     if (genres.isEmpty()) return ""
-    return genres.take(max).joinToString(" • ") { localizedGenre(it) }
+    return genres.take(max).joinToString(" • ") { localizedGenre(it, language) }
 }
 
-fun ageAndGenreLine(certificate: String?, genres: List<String>, runtime: String?): String {
+fun ageAndGenreLine(certificate: String?, genres: List<String>, runtime: String?, language: AppLanguage = AppLanguage.BG): String {
     return listOfNotNull(
         certificate?.takeIf { it.isNotBlank() },
-        genresLine(genres, 3).takeIf { it.isNotBlank() },
+        genresLine(genres, 3, language).takeIf { it.isNotBlank() },
         runtime
     ).joinToString("  •  ")
 }

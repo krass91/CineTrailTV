@@ -77,9 +77,12 @@ import kotlinx.coroutines.launch
 
 private const val ACTION_NONE = -1
 private const val ACTION_INFO = 0
-private const val ACTION_CATALOG = 1
-private const val ACTION_HIDE = 2
-private const val ACTION_COUNT = 3
+private const val ACTION_LIBRARY = 1
+private const val ACTION_LIVE = 2
+private const val ACTION_SETTINGS = 3
+private const val ACTION_IMDB = 4
+private const val ACTION_HIDE = 5
+private const val ACTION_COUNT = 6
 
 @Composable
 fun PlayerScreen(
@@ -87,8 +90,12 @@ fun PlayerScreen(
     state: ChannelUiState,
     onOpenDetails: (Film) -> Unit,
     onOpenCatalog: () -> Unit,
+    onOpenLiveTv: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenImdbCatalog: () -> Unit,
     onExit: () -> Unit
 ) {
+    val s = LocalStrings.current
     val films = state.films
     if (films.isEmpty()) return
     val safeIndex = state.currentIndex.coerceIn(0, films.lastIndex)
@@ -200,7 +207,10 @@ fun PlayerScreen(
     fun performAction(action: Int) {
         when (action) {
             ACTION_INFO -> onOpenDetails(film)
-            ACTION_CATALOG -> onOpenCatalog()
+            ACTION_LIBRARY -> onOpenCatalog()
+            ACTION_LIVE -> onOpenLiveTv()
+            ACTION_SETTINGS -> onOpenSettings()
+            ACTION_IMDB -> onOpenImdbCatalog()
             ACTION_HIDE -> {
                 focusedAction = ACTION_NONE
                 overlayVisible = false
@@ -462,7 +472,7 @@ fun PlayerScreen(
     ) {
         val compact = maxHeight < 600.dp
         val progress = if (durationMs > 0L) (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
-        val runtime = formatRuntime(film.runtimeMinutes)
+        val runtime = formatRuntime(film.runtimeMinutes, s.language)
         val buffering = playbackState == Player.STATE_IDLE || playbackState == Player.STATE_BUFFERING
 
         AndroidView(
@@ -502,7 +512,7 @@ fun PlayerScreen(
                     )
                     Spacer(Modifier.height(14.dp))
                     Text(
-                        text = if (recovering) "Обновяваме връзката с IMDb…" else "Свързваме ефира…",
+                        text = if (recovering) s.t("Обновяваме връзката с IMDb…", "Refreshing the IMDb stream…") else s.t("Свързваме ефира…", "Connecting to the channel…"),
                         color = Palette.TextSecondary,
                         fontFamily = Onest,
                         fontSize = if (compact) 15.sp else 17.sp,
@@ -584,7 +594,7 @@ fun PlayerScreen(
                     Box(Modifier.width(1.dp).height(18.dp).background(Color.White.copy(alpha = 0.22f)))
                     Spacer(Modifier.width(14.dp))
                     Text(
-                        text = "КАНАЛ 01",
+                        text = s.t("КАНАЛ 01", "CHANNEL 01"),
                         color = Palette.TextSecondary,
                         fontFamily = Onest,
                         fontWeight = FontWeight.SemiBold,
@@ -599,7 +609,7 @@ fun PlayerScreen(
                             contentPadding = PaddingValues(horizontal = 11.dp, vertical = 5.dp)
                         ) {
                             Text(
-                                text = "ПАУЗА",
+                                text = s.t("ПАУЗА", "PAUSED"),
                                 color = Palette.GoldLight,
                                 fontFamily = Onest,
                                 fontWeight = FontWeight.Bold,
@@ -631,7 +641,7 @@ fun PlayerScreen(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         GlassPill(contentPadding = PaddingValues(horizontal = 11.dp, vertical = 5.dp)) {
-                            RatingBadge(rating = film.rating, votes = null, large = false)
+                            RatingBadge(rating = film.rating, votes = null, large = false, language = s.language)
                         }
                         Spacer(Modifier.width(8.dp))
                         MetaChip(text = film.year.toString(), accent = true)
@@ -645,7 +655,7 @@ fun PlayerScreen(
                         }
                         Spacer(Modifier.width(10.dp))
                         Text(
-                            text = episodeLabel(film),
+                            text = episodeLabel(film, s.language),
                             color = Palette.TextSecondary,
                             fontFamily = Onest,
                             fontWeight = FontWeight.Medium,
@@ -673,7 +683,7 @@ fun PlayerScreen(
                             )
                         )
                     )
-                    val genres = genresLine(film.genres, 3)
+                    val genres = genresLine(film.genres, 3, s.language)
                     if (genres.isNotBlank()) {
                         Spacer(Modifier.height(4.dp))
                         Text(
@@ -715,7 +725,7 @@ fun PlayerScreen(
                     if (nextFilm != null) {
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            text = "СЛЕД ТОВА  •  ${nextFilm.title} (${nextFilm.year})",
+                            text = s.t("СЛЕД ТОВА  •  ${nextFilm.title} (${nextFilm.year})", "UP NEXT  •  ${nextFilm.title} (${nextFilm.year})"),
                             color = Palette.TextSecondary,
                             fontFamily = Onest,
                             fontWeight = FontWeight.Medium,
@@ -727,18 +737,30 @@ fun PlayerScreen(
                     }
 
                     Spacer(Modifier.height(if (compact) 12.dp else 18.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ActionButton(
-                            text = "ИНФОРМАЦИЯ ЗА ФИЛМА",
+                            text = s.t("ИНФОРМАЦИЯ", "INFO"),
                             selected = focusedAction == ACTION_INFO,
                             primary = true
                         )
                         ActionButton(
-                            text = "БИБЛИОТЕКА",
-                            selected = focusedAction == ACTION_CATALOG
+                            text = s.t("БИБЛИОТЕКА", "LIBRARY"),
+                            selected = focusedAction == ACTION_LIBRARY
                         )
                         ActionButton(
-                            text = "СКРИЙ",
+                            text = "LIVE TV",
+                            selected = focusedAction == ACTION_LIVE
+                        )
+                        ActionButton(
+                            text = s.t("НАСТРОЙКИ", "SETTINGS"),
+                            selected = focusedAction == ACTION_SETTINGS
+                        )
+                        ActionButton(
+                            text = "IMDb",
+                            selected = focusedAction == ACTION_IMDB
+                        )
+                        ActionButton(
+                            text = s.t("СКРИЙ", "HIDE"),
                             selected = focusedAction == ACTION_HIDE
                         )
                     }
@@ -746,7 +768,10 @@ fun PlayerScreen(
                     Spacer(Modifier.height(if (compact) 8.dp else 12.dp))
                     if (focusedAction == ACTION_NONE) {
                         Text(
-                            text = "Натисни  ▼  за да избереш действие  •  ◀ ▶  за друг трейлър",
+                            text = s.t(
+                                "Натисни  ▼  за да избереш действие  •  ◀ ▶  за друг трейлър",
+                                "Press  ▼  for actions  •  ◀ ▶  for another trailer"
+                            ),
                             color = Palette.TextSecondary,
                             fontFamily = Onest,
                             fontSize = if (compact) 12.sp else 13.sp
@@ -754,9 +779,9 @@ fun PlayerScreen(
                     } else {
                         HintBar(
                             items = listOf(
-                                "◀ ▶" to "Избор",
-                                "OK" to "Потвърди",
-                                "▲" to "Към ефира"
+                                "◀ ▶" to s.t("Избор", "Select"),
+                                "OK" to s.t("Потвърди", "Confirm"),
+                                "▲" to s.t("Към ефира", "Back to video")
                             )
                         )
                     }
@@ -789,7 +814,7 @@ fun PlayerScreen(
                         BrandMark(size = if (compact) 34.dp else 40.dp)
                         Spacer(Modifier.width(12.dp))
                         Text(
-                            text = "Да излезем ли от ефира?",
+                            text = s.t("Да излезем ли от канала?", "Leave the channel?"),
                             color = Palette.TextPrimary,
                             fontFamily = Montserrat,
                             fontWeight = FontWeight.Bold,
@@ -799,7 +824,10 @@ fun PlayerScreen(
                     }
                     Spacer(Modifier.height(14.dp))
                     Text(
-                        text = "При следващо стартиране каналът отново започва от най-новата година. Текущият трейлър ще тръгне от началото.",
+                        text = s.t(
+                            "Текущият трейлър ще продължи от началото, когато отново пуснеш канала от библиотеката.",
+                            "The current trailer will restart from the beginning when you open the channel again from the library."
+                        ),
                         color = Palette.TextSecondary,
                         fontFamily = Onest,
                         fontSize = if (compact) 14.sp else 15.sp,
@@ -808,21 +836,21 @@ fun PlayerScreen(
                     Spacer(Modifier.height(if (compact) 20.dp else 26.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         ActionButton(
-                            text = "ОСТАНИ В ЕФИР",
+                            text = s.t("ОСТАНИ В ЕФИР", "STAY ON AIR"),
                             selected = exitChoice == 0,
                             primary = true
                         )
                         ActionButton(
-                            text = "ИЗХОД",
+                            text = s.t("КЪМ БИБЛИОТЕКАТА", "BACK TO LIBRARY"),
                             selected = exitChoice == 1
                         )
                     }
                     Spacer(Modifier.height(14.dp))
                     HintBar(
                         items = listOf(
-                            "◀ ▶" to "Избор",
-                            "OK" to "Потвърди",
-                            "BACK" to "Остани"
+                            "◀ ▶" to s.t("Избор", "Select"),
+                            "OK" to s.t("Потвърди", "Confirm"),
+                            "BACK" to s.t("Остани", "Stay")
                         )
                     )
                 }
@@ -837,6 +865,7 @@ private fun ChannelBug(
     compact: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val s = LocalStrings.current
     GlassPill(
         modifier = modifier,
         background = Color(0xB30A0C12),
@@ -870,7 +899,7 @@ private fun ChannelBug(
         Box(Modifier.size(6.dp).clip(CircleShape).background(Palette.Live))
         Spacer(Modifier.width(6.dp))
         Text(
-            text = "В ЕФИРА",
+            text = s.t("В ЕФИРА", "LIVE"),
             color = Palette.TextPrimary,
             fontFamily = Onest,
             fontWeight = FontWeight.Bold,
@@ -897,11 +926,12 @@ private fun LowerThird(
     compact: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val runtime = formatRuntime(film.runtimeMinutes)
+    val s = LocalStrings.current
+    val runtime = formatRuntime(film.runtimeMinutes, s.language)
     Column(modifier = modifier.widthIn(max = 1120.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             GlassPill(contentPadding = PaddingValues(horizontal = 11.dp, vertical = 5.dp)) {
-                RatingBadge(rating = film.rating, votes = null, large = false)
+                RatingBadge(rating = film.rating, votes = null, large = false, language = s.language)
             }
             Spacer(Modifier.width(8.dp))
             MetaChip(text = film.year.toString(), accent = true)
@@ -915,7 +945,7 @@ private fun LowerThird(
             }
             Spacer(Modifier.width(10.dp))
             Text(
-                text = episodeLabel(film),
+                text = episodeLabel(film, s.language),
                 color = Palette.TextPrimary.copy(alpha = 0.78f),
                 fontFamily = Onest,
                 fontWeight = FontWeight.Medium,
@@ -942,7 +972,7 @@ private fun LowerThird(
                 )
             )
         )
-        val genres = genresLine(film.genres, 3)
+        val genres = genresLine(film.genres, 3, s.language)
         if (genres.isNotBlank()) {
             Spacer(Modifier.height(3.dp))
             Text(

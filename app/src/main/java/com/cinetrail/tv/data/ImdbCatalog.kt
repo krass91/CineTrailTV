@@ -2,7 +2,9 @@ package com.cinetrail.tv.data
 
 import android.content.Context
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
@@ -14,10 +16,30 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
+import java.util.Calendar
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlin.math.roundToInt
+
+enum class ImdbCatalogSort(val sortBy: String, val order: String) {
+    POPULAR("POPULARITY", "ASC"),
+    TOP_RATED("USER_RATING", "DESC"),
+    MOST_VOTED("USER_RATING_COUNT", "DESC")
+}
+
+data class ImdbCatalogFilter(
+    val query: String = "",
+    val genre: String? = null,
+    val decadeStart: Int? = null,
+    val sort: ImdbCatalogSort = ImdbCatalogSort.POPULAR
+)
+
+data class ImdbCatalogPage(
+    val films: List<Film>,
+    val hasMore: Boolean,
+    val endCursor: String?
+)
 
 /**
  * IMDb-backed catalogue.
@@ -60,6 +82,77 @@ class ImdbCatalog(context: Context) {
         } catch (error: Exception) {
             if (cached != null && cached.films.isNotEmpty()) cached.films else throw error
         }
+    }
+
+    /**
+     * Searches the whole IMDb movie catalogue (not only the 14 trailer titles per year used by
+     * the live channel). Supports free-text search, genre, decade and sort order with cursor paging.
+     */
+    suspend fun searchCatalog(filter: ImdbCatalogFilter, after: String?, pageSize: Int = 50): ImdbCatalogPage {
+        val constraints = StringBuilder("{ titleTypeConstraint: { anyTitleTypeIds: [\"movie\"] }")
+        if (filter.query.isNotBlank()) {
+            constraints.append(", titleTextConstraint: { searchTerm: ${JSONObject.quote(filter.query.trim())} }")
+        }
+        if (!filter.genre.isNullOrBlank()) {
+            constraints.append(", genreConstraint: { allGenreIds: [${JSONObject.quote(filter.genre)}] }")
+        }
+        val decadeStart = filter.decadeStart
+        if (decadeStart != null) {
+            val endYear = if (decadeStart <= 1900) 1949 else minOf(decadeStart + 9, Calendar.getInstance().get(Calendar.YEAR))
+            constraints.append(", releaseDateConstraint: { releaseDateRange: { start: \"$decadeStart-01-01\", end: \"$endYear-12-31\" } }")
+        }
+        if (filter.sort == ImdbCatalogSort.TOP_RATED) {
+            constraints.append(", userRatingsConstraint: { aggregateRatingRange: { min: 6.0 }, ratingsCountRange: { min: 1000 } }")
+        }
+        constraints.append(" }")
+
+        val query = """
+            query CatalogSearch(${'$'}first: Int!, ${'$'}after: String) {
+              advancedTitleSearch(
+                first: ${'$'}first,
+                after: ${'$'}after,
+                constraints: $constraints,
+                sort: { sortBy: ${filter.sort.sortBy}, sortOrder: ${filter.sort.order} }
+              ) {
+                edges {
+                  node {
+                    title {
+                      id
+                      titleText { text }
+                      originalTitleText { text }
+                      releaseYear { year }
+                      releaseDate { year month day }
+                      ratingsSummary { aggregateRating voteCount }
+                      runtime { seconds }
+                      plot { plotText { plainText } }
+                      certificate { rating }
+                      genres { genres { text } }
+                      primaryImage { url }
+                    }
+                  }
+                }
+                pageInfo { hasNextPage endCursor }
+              }
+            }
+        """
+        val variables = JSONObject().apply {
+            put("first", pageSize.coerceIn(1, 100))
+            put("after", after ?: JSONObject.NULL)
+        }
+        val data = graphQl(query, variables).optJSONObject("data") ?: return ImdbCatalogPage(emptyList(), false, null)
+        val search = data.optJSONObject("advancedTitleSearch") ?: return ImdbCatalogPage(emptyList(), false, null)
+        val edges = search.optJSONArray("edges") ?: JSONArray()
+        val films = ArrayList<Film>(edges.length())
+        for (i in 0 until edges.length()) {
+            val title = edges.optJSONObject(i)?.optJSONObject("node")?.optJSONObject("title") ?: continue
+            parseCandidate(title)?.let { films += it.toCatalogFilm() }
+        }
+        val pageInfo = search.optJSONObject("pageInfo")
+        return ImdbCatalogPage(
+            films = films,
+            hasMore = pageInfo?.optBoolean("hasNextPage", false) == true,
+            endCursor = pageInfo?.nullableString("endCursor")
+        )
     }
 
     /** Re-resolves a fresh trailer URL for a single film (used when IMDb's signed URL expires). */
@@ -299,8 +392,9 @@ class ImdbCatalog(context: Context) {
             .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
             .build()
 
-        val response = client.newCall(request).await()
-        val bodyText = response.use { it.body?.string().orEmpty() }
+        // Keep the complete HTTP exchange, including reading the body, on an IO thread.
+        val response = withContext(Dispatchers.IO) { client.newCall(request).await() }
+        val bodyText = withContext(Dispatchers.IO) { response.use { it.body?.string().orEmpty() } }
         if (!response.isSuccessful) {
             throw IOException("IMDb върна грешка ${response.code}.")
         }
@@ -403,6 +497,24 @@ class ImdbCatalog(context: Context) {
             trailerIsHls = choice.isHls,
             trailerName = choice.name,
             trailerDurationSec = choice.durationSec
+        )
+
+        /** Metadata-only film for the full IMDb catalogue browser (no trailer is attached). */
+        fun toCatalogFilm(): Film = Film(
+            id = id,
+            title = title,
+            year = year,
+            month = month,
+            day = day,
+            rating = rating,
+            votes = votes,
+            runtimeMinutes = runtimeMinutes,
+            certificate = certificate,
+            genres = genres,
+            plot = plot,
+            posterUrl = posterUrl,
+            backdropUrl = posterUrl,
+            trailerUrl = ""
         )
     }
 

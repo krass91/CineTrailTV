@@ -5,6 +5,11 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.cinetrail.tv.data.Film
 import com.cinetrail.tv.data.ImdbCatalog
+import com.cinetrail.tv.data.ImdbCatalogFilter
+import com.cinetrail.tv.ui.ERROR_GENERIC
+import com.cinetrail.tv.ui.ERROR_NETWORK
+import com.cinetrail.tv.ui.ERROR_NO_TRAILERS
+import com.cinetrail.tv.ui.ERROR_TIMEOUT
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -35,6 +40,17 @@ data class ChannelUiState(
     val currentFilm: Film? get() = films.getOrNull(currentIndex)
 }
 
+data class ImdbBrowserUiState(
+    val started: Boolean = false,
+    val loading: Boolean = false,
+    val loadingMore: Boolean = false,
+    val films: List<Film> = emptyList(),
+    val hasMore: Boolean = true,
+    val endCursor: String? = null,
+    val filter: ImdbCatalogFilter = ImdbCatalogFilter(),
+    val error: String? = null
+)
+
 class ChannelViewModel(application: Application) : AndroidViewModel(application) {
 
     private val catalog = ImdbCatalog(application)
@@ -50,6 +66,10 @@ class ChannelViewModel(application: Application) : AndroidViewModel(application)
     /** Keeps the last focused poster when the user opens a film and comes back to the library. */
     var libraryFocusShelfKey: String? = null
     var libraryFocusFilmId: String? = null
+
+    private val _imdbBrowser = MutableStateFlow(ImdbBrowserUiState())
+    val imdbBrowser: StateFlow<ImdbBrowserUiState> = _imdbBrowser.asStateFlow()
+    private var imdbJob: Job? = null
 
     private var nextYearIndex = 0
     private var bootstrapJob: Job? = null
@@ -89,7 +109,7 @@ class ChannelViewModel(application: Application) : AndroidViewModel(application)
                         it.copy(
                             loading = false,
                             ready = false,
-                            error = "Няма намерени филмови трейлъри. Провери интернет връзката и опитай отново."
+                            error = ERROR_NO_TRAILERS
                         )
                     }
                     return@launch
@@ -189,6 +209,70 @@ class ChannelViewModel(application: Application) : AndroidViewModel(application)
         libraryFocusFilmId = filmId
     }
 
+    // -----------------------------------------------------------------------------------------
+    // Full IMDb movie catalogue browser (2M+ titles, fetched on demand with search/filter/paging)
+    // -----------------------------------------------------------------------------------------
+
+    fun openImdbBrowser() {
+        val current = _imdbBrowser.value
+        if (!current.started && !current.loading) loadImdbPage(reset = true)
+    }
+
+    fun setImdbFilter(filter: ImdbCatalogFilter) {
+        if (filter == _imdbBrowser.value.filter && _imdbBrowser.value.started) return
+        _imdbBrowser.update { it.copy(filter = filter) }
+        loadImdbPage(reset = true)
+    }
+
+    fun searchImdb(query: String) {
+        setImdbFilter(_imdbBrowser.value.filter.copy(query = query.trim()))
+    }
+
+    fun retryImdb() {
+        if (_imdbBrowser.value.films.isEmpty()) loadImdbPage(reset = true) else loadImdbPage(reset = false)
+    }
+
+    fun loadMoreImdb() {
+        val current = _imdbBrowser.value
+        if (current.loading || current.loadingMore || !current.hasMore) return
+        loadImdbPage(reset = false)
+    }
+
+    private fun loadImdbPage(reset: Boolean) {
+        val before = _imdbBrowser.value
+        if (!reset && (before.loading || before.loadingMore || !before.hasMore)) return
+        imdbJob?.cancel()
+        val filter = before.filter
+        _imdbBrowser.update {
+            if (reset) {
+                it.copy(started = true, loading = true, loadingMore = false, films = emptyList(), hasMore = true, endCursor = null, error = null)
+            } else {
+                it.copy(loadingMore = true, error = null)
+            }
+        }
+        imdbJob = viewModelScope.launch {
+            try {
+                val page = catalog.searchCatalog(filter, after = if (reset) null else before.endCursor)
+                _imdbBrowser.update { state ->
+                    state.copy(
+                        loading = false,
+                        loadingMore = false,
+                        films = if (reset) page.films else (state.films + page.films).distinctBy { it.id },
+                        hasMore = page.hasMore,
+                        endCursor = page.endCursor,
+                        error = null
+                    )
+                }
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (error: Exception) {
+                _imdbBrowser.update {
+                    it.copy(loading = false, loadingMore = false, error = humanError(error))
+                }
+            }
+        }
+    }
+
     /** Fetches fresh signed stream URLs for a film after a playback error. */
     suspend fun refreshTrailer(filmId: String): Film? {
         val film = _uiState.value.films.firstOrNull { it.id == filmId } ?: return null
@@ -203,11 +287,11 @@ class ChannelViewModel(application: Application) : AndroidViewModel(application)
         val message = error.message.orEmpty()
         return when {
             error is UnknownHostException || error is IOException && message.contains("Unable to resolve host", true) ->
-                "Няма връзка с IMDb. Провери интернет връзката на телевизора."
+                ERROR_NETWORK
             error is SocketTimeoutException || message.contains("timeout", true) || message.contains("timed out", true) ->
-                "Връзката с IMDb се забави. Опитай отново след малко."
+                ERROR_TIMEOUT
             message.isNotBlank() -> message
-            else -> "Възникна проблем при зареждането на ефира. Опитай отново."
+            else -> ERROR_GENERIC
         }
     }
 }
