@@ -1,0 +1,213 @@
+package com.cinetrail.tv
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.cinetrail.tv.data.Film
+import com.cinetrail.tv.data.ImdbCatalog
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import java.util.Calendar
+
+data class ChannelUiState(
+    val newestYear: Int = 2026,
+    val oldestYear: Int = 1950,
+    val loading: Boolean = true,
+    val ready: Boolean = false,
+    val error: String? = null,
+    val films: List<Film> = emptyList(),
+    val currentIndex: Int = 0,
+    val loadedYears: List<Int> = emptyList(),
+    val loadingMore: Boolean = false,
+    val allYearsLoaded: Boolean = false,
+    val loadMoreError: String? = null
+) {
+    val currentFilm: Film? get() = films.getOrNull(currentIndex)
+}
+
+class ChannelViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val catalog = ImdbCatalog(application)
+    private val newestYear: Int = Calendar.getInstance().get(Calendar.YEAR)
+    private val oldestYear: Int = 1950
+    private val years: List<Int> = (newestYear downTo oldestYear).toList()
+
+    private val _uiState = MutableStateFlow(
+        ChannelUiState(newestYear = newestYear, oldestYear = oldestYear)
+    )
+    val uiState: StateFlow<ChannelUiState> = _uiState.asStateFlow()
+
+    /** Keeps the last focused poster when the user opens a film and comes back to the library. */
+    var libraryFocusShelfKey: String? = null
+    var libraryFocusFilmId: String? = null
+
+    private var nextYearIndex = 0
+    private var bootstrapJob: Job? = null
+    private var moreJob: Job? = null
+
+    init {
+        bootstrap()
+    }
+
+    fun retry() {
+        bootstrap()
+    }
+
+    private fun bootstrap() {
+        bootstrapJob?.cancel()
+        moreJob?.cancel()
+        moreJob = null
+        bootstrapJob = viewModelScope.launch {
+            _uiState.value = ChannelUiState(
+                newestYear = newestYear,
+                oldestYear = oldestYear,
+                loading = true
+            )
+            libraryFocusShelfKey = null
+            libraryFocusFilmId = null
+            nextYearIndex = 0
+            try {
+                val initialYears = ArrayList<Pair<Int, List<Film>>>()
+                while (initialYears.size < 2 && nextYearIndex < years.size) {
+                    val year = years[nextYearIndex]
+                    val films = catalog.loadYear(year)
+                    nextYearIndex++
+                    if (films.isNotEmpty()) initialYears += year to films
+                }
+                if (initialYears.isEmpty()) {
+                    _uiState.update {
+                        it.copy(
+                            loading = false,
+                            ready = false,
+                            error = "Няма намерени филмови трейлъри. Провери интернет връзката и опитай отново."
+                        )
+                    }
+                    return@launch
+                }
+                _uiState.value = ChannelUiState(
+                    newestYear = newestYear,
+                    oldestYear = oldestYear,
+                    loading = false,
+                    ready = true,
+                    films = initialYears.flatMap { it.second },
+                    currentIndex = 0,
+                    loadedYears = initialYears.map { it.first },
+                    allYearsLoaded = nextYearIndex >= years.size
+                )
+                // Prepare the next release years in the background while the first trailer plays.
+                loadMoreYears(2)
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(loading = false, ready = false, error = humanError(error))
+                }
+            }
+        }
+    }
+
+    /**
+     * Loads the next release years (newest remaining first) and appends them to the programme.
+     * Guarded so quick D-pad presses never start overlapping loaders.
+     */
+    fun loadMoreYears(count: Int = 3) {
+        if (moreJob?.isActive == true) return
+        if (nextYearIndex >= years.size) {
+            _uiState.update { it.copy(allYearsLoaded = true, loadingMore = false) }
+            return
+        }
+        moreJob = viewModelScope.launch {
+            _uiState.update { it.copy(loadingMore = true, loadMoreError = null) }
+            try {
+                var loaded = 0
+                while (loaded < count && nextYearIndex < years.size) {
+                    val year = years[nextYearIndex]
+                    val films = catalog.loadYear(year)
+                    nextYearIndex++
+                    loaded++
+                    if (films.isNotEmpty()) {
+                        _uiState.update { state ->
+                            state.copy(
+                                films = state.films + films,
+                                loadedYears = state.loadedYears + year
+                            )
+                        }
+                    }
+                }
+                _uiState.update {
+                    it.copy(
+                        loadingMore = false,
+                        allYearsLoaded = nextYearIndex >= years.size
+                    )
+                }
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(
+                        loadingMore = false,
+                        loadMoreError = humanError(error),
+                        allYearsLoaded = nextYearIndex >= years.size
+                    )
+                }
+            }
+        }
+    }
+
+    /** Called by the player when the current trailer is getting close to the end of the loaded list. */
+    fun ensureAhead(index: Int) {
+        val size = _uiState.value.films.size
+        if (size == 0) return
+        if (index >= size - 6) loadMoreYears(4)
+    }
+
+    fun setCurrentIndex(index: Int) {
+        val size = _uiState.value.films.size
+        if (size == 0) return
+        val safeIndex = index.coerceIn(0, size - 1)
+        _uiState.update { it.copy(currentIndex = safeIndex) }
+        ensureAhead(safeIndex)
+    }
+
+    fun playFilm(filmId: String) {
+        val index = _uiState.value.films.indexOfFirst { it.id == filmId }
+        if (index >= 0) setCurrentIndex(index)
+    }
+
+    fun onLibraryFocus(shelfKey: String, filmId: String) {
+        libraryFocusShelfKey = shelfKey
+        libraryFocusFilmId = filmId
+    }
+
+    /** Fetches fresh signed stream URLs for a film after a playback error. */
+    suspend fun refreshTrailer(filmId: String): Film? {
+        val film = _uiState.value.films.firstOrNull { it.id == filmId } ?: return null
+        val updated = withContext(Dispatchers.IO) { catalog.refreshTrailer(film) } ?: return null
+        _uiState.update { state ->
+            state.copy(films = state.films.map { if (it.id == updated.id) updated else it })
+        }
+        return updated
+    }
+
+    private fun humanError(error: Exception): String {
+        val message = error.message.orEmpty()
+        return when {
+            error is UnknownHostException || error is IOException && message.contains("Unable to resolve host", true) ->
+                "Няма връзка с IMDb. Провери интернет връзката на телевизора."
+            error is SocketTimeoutException || message.contains("timeout", true) || message.contains("timed out", true) ->
+                "Връзката с IMDb се забави. Опитай отново след малко."
+            message.isNotBlank() -> message
+            else -> "Възникна проблем при зареждането на ефира. Опитай отново."
+        }
+    }
+}
