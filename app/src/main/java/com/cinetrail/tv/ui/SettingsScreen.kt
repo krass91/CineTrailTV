@@ -68,12 +68,17 @@ import com.cinetrail.tv.data.AppLanguage
 import com.cinetrail.tv.data.INTERFACE_LANGUAGES
 import com.cinetrail.tv.data.RECOMMENDED_ADDONS
 import com.cinetrail.tv.data.RecommendedAddon
+import com.cinetrail.tv.data.SUBTITLE_COLOR_OPTIONS
 import com.cinetrail.tv.data.SUBTITLE_LANGUAGES
+import com.cinetrail.tv.data.SUBTITLE_SIZE_OPTIONS
 import com.cinetrail.tv.data.StremioAddon
 import com.cinetrail.tv.data.StremioAuthException
 import com.cinetrail.tv.data.StremioImportSummary
 import com.cinetrail.tv.data.StremioLinkCode
 import com.cinetrail.tv.data.UserProfile
+import com.cinetrail.tv.data.findSubtitleColor
+import com.cinetrail.tv.data.findSubtitleSize
+import com.cinetrail.tv.data.formatSubtitleDelay
 import com.cinetrail.tv.data.languageDisplayName
 import com.cinetrail.tv.data.resolveLanguageCode
 import com.cinetrail.tv.data.subtitlePreferenceLabel
@@ -329,6 +334,47 @@ fun SettingsScreen(
                         label = s.t("Режим", "Mode"),
                         value = subtitlePreferenceLabel(activeProfile.subtitlePref, activeProfile.language),
                         onClick = { dialog = SettingsDialog.SubtitlePicker }
+                    )
+                }
+                item(key = "subtitles-size") {
+                    val size = findSubtitleSize(activeProfile.subtitleSize)
+                    val sizeIndex = SUBTITLE_SIZE_OPTIONS.indexOf(size).coerceAtLeast(0)
+                    val cycleSize = { delta: Int ->
+                        val next = SUBTITLE_SIZE_OPTIONS[(sizeIndex + delta + SUBTITLE_SIZE_OPTIONS.size) % SUBTITLE_SIZE_OPTIONS.size]
+                        viewModel.setSubtitleSize(next.code)
+                    }
+                    CycleOptionRow(
+                        label = s.t("Размер на шрифта", "Subtitle font size"),
+                        options = listOf(s.t(size.labelBg, size.labelEn).uppercase() to true),
+                        onLeft = { cycleSize(-1) },
+                        onRight = { cycleSize(1) },
+                        onClick = { cycleSize(1) }
+                    )
+                }
+                item(key = "subtitles-color") {
+                    val color = findSubtitleColor(activeProfile.subtitleColor)
+                    val colorIndex = SUBTITLE_COLOR_OPTIONS.indexOf(color).coerceAtLeast(0)
+                    val cycleColor = { delta: Int ->
+                        val next = SUBTITLE_COLOR_OPTIONS[(colorIndex + delta + SUBTITLE_COLOR_OPTIONS.size) % SUBTITLE_COLOR_OPTIONS.size]
+                        viewModel.setSubtitleColor(next.code)
+                    }
+                    CycleOptionRow(
+                        label = s.t("Цвят на субтитрите", "Subtitle color"),
+                        options = listOf(s.t(color.labelBg, color.labelEn).uppercase() to true),
+                        onLeft = { cycleColor(-1) },
+                        onRight = { cycleColor(1) },
+                        onClick = { cycleColor(1) }
+                    )
+                }
+                item(key = "subtitles-delay") {
+                    val delay = activeProfile.subtitleDelayMs
+                    val step = 250
+                    CycleOptionRow(
+                        label = s.t("Закъснение на субтитрите", "Subtitle delay"),
+                        options = listOf(formatSubtitleDelay(delay, activeProfile.language).uppercase() to true),
+                        onLeft = { viewModel.adjustSubtitleDelay(-step) },
+                        onRight = { viewModel.adjustSubtitleDelay(step) },
+                        onClick = { viewModel.adjustSubtitleDelay(step) }
                     )
                 }
 

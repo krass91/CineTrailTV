@@ -196,11 +196,15 @@ fun LibraryScreen(
     val rows = remember(shelves, addonShelves, s.language) {
         val builtRows = shelves.map { LibraryRow.BuiltIn(it) }
         val addonRows = addonShelves.shelves.map { LibraryRow.Addon(it) }
-        val insertAt = (shelves.indexOfLast { it.live || it.newest || it.key == "top-rated" } + 1)
-            .coerceIn(0, builtRows.size)
-        val addonBlock = if (addonRows.isEmpty() && addonShelves.loading) listOf(LibraryRow.AddonLoading) else addonRows
-        listOf(LibraryRow.ChannelHero, LibraryRow.QuickActions) +
-            builtRows.take(insertAt) + addonBlock + builtRows.drop(insertAt)
+        // Catalog addons (Cinemeta, etc.) are the default catalog rows, exactly like Stremio's
+        // board: Popular / Featured / New … come right under the quick actions, followed by the
+        // built-in IMDb shelves as a fallback / extra rows.
+        val addonBlock = when {
+            addonRows.isNotEmpty() -> addonRows
+            addonShelves.loading -> listOf(LibraryRow.AddonLoading)
+            else -> emptyList()
+        }
+        listOf(LibraryRow.ChannelHero, LibraryRow.QuickActions) + addonBlock + builtRows
     }
 
     // Resolve initial focus from the last focused poster (built-in or addon shelf).

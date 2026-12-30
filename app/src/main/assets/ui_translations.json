@@ -250,7 +250,11 @@
   "Open the stream in Kodi, VLC or another player": "Apri lo streaming in Kodi, VLC o un altro lettore",
   "Other player (system chooser)": "Altro giocatore (scelta del sistema)",
   "If your player is not listed above": "Se il tuo lettore non è elencato sopra",
-  "Open": "Aperto"
+  "Open": "Aperto",
+  "Subtitle font size": "Dimensione del carattere dei sottotitoli",
+  "Subtitle color": "Colore dei sottotitoli",
+  "Subtitle delay": "Ritardo dei sottotitoli",
+  "◀ ▶ to sync (±0.25 sec)": "◀ ▶ per sincronizzare (±0,25 sec)"
  },
  "fr": {
   "FILM INFORMATION": "INFORMATIONS SUR LE FILM",
@@ -503,7 +507,11 @@
   "Open the stream in Kodi, VLC or another player": "Ouvrez le flux dans Kodi, VLC ou un autre lecteur",
   "Other player (system chooser)": "Autre joueur (sélecteur de système)",
   "If your player is not listed above": "Si votre lecteur n'est pas répertorié ci-dessus",
-  "Open": "Ouvert"
+  "Open": "Ouvert",
+  "Subtitle font size": "Taille de la police des sous-titres",
+  "Subtitle color": "Couleur des sous-titres",
+  "Subtitle delay": "Retard des sous-titres",
+  "◀ ▶ to sync (±0.25 sec)": "◀ ▶ pour synchroniser (±0,25 sec)"
  },
  "es": {
   "FILM INFORMATION": "INFORMACIÓN DE LA PELÍCULA",
@@ -756,7 +764,11 @@
   "Open the stream in Kodi, VLC or another player": "Abre la transmisión en Kodi, VLC u otro reproductor.",
   "Other player (system chooser)": "Otro jugador (selector de sistema)",
   "If your player is not listed above": "Si su reproductor no aparece en la lista anterior",
-  "Open": "Abierto"
+  "Open": "Abierto",
+  "Subtitle font size": "Tamaño de fuente de los subtítulos",
+  "Subtitle color": "Color de subtítulo",
+  "Subtitle delay": "Retraso de subtítulos",
+  "◀ ▶ to sync (±0.25 sec)": "◀ ▶ para sincronizar (±0,25 seg)"
  },
  "de": {
   "FILM INFORMATION": "FILMINFORMATIONEN",
@@ -1009,7 +1021,11 @@
   "Open the stream in Kodi, VLC or another player": "Öffnen Sie den Stream in Kodi, VLC oder einem anderen Player",
   "Other player (system chooser)": "Anderer Spieler (Systemauswahl)",
   "If your player is not listed above": "Wenn Ihr Player oben nicht aufgeführt ist",
-  "Open": "Offen"
+  "Open": "Offen",
+  "Subtitle font size": "Schriftgröße der Untertitel",
+  "Subtitle color": "Untertitelfarbe",
+  "Subtitle delay": "Untertitelverzögerung",
+  "◀ ▶ to sync (±0.25 sec)": "◀ ▶ zum Synchronisieren (±0,25 Sek.)"
  },
  "pt": {
   "FILM INFORMATION": "INFORMAÇÕES DO FILME",
@@ -1262,7 +1278,11 @@
   "Open the stream in Kodi, VLC or another player": "Abra o stream no Kodi, VLC ou outro player",
   "Other player (system chooser)": "Outro jogador (seletor de sistema)",
   "If your player is not listed above": "Se o seu player não estiver listado acima",
-  "Open": "Abrir"
+  "Open": "Abrir",
+  "Subtitle font size": "Tamanho da fonte da legenda",
+  "Subtitle color": "Cor da legenda",
+  "Subtitle delay": "Atraso de legenda",
+  "◀ ▶ to sync (±0.25 sec)": "◀ ▶ para sincronizar (±0,25 seg.)"
  },
  "pt-BR": {
   "FILM INFORMATION": "INFORMAÇÕES DO FILME",
@@ -1515,7 +1535,11 @@
   "Open the stream in Kodi, VLC or another player": "Abra o stream no Kodi, VLC ou outro player",
   "Other player (system chooser)": "Outro jogador (seletor de sistema)",
   "If your player is not listed above": "Se o seu player não estiver listado acima",
-  "Open": "Abrir"
+  "Open": "Abrir",
+  "Subtitle font size": "Tamanho da fonte da legenda",
+  "Subtitle color": "Cor da legenda",
+  "Subtitle delay": "Atraso de legenda",
+  "◀ ▶ to sync (±0.25 sec)": "◀ ▶ para sincronizar (±0,25 seg.)"
  },
  "tr": {
   "FILM INFORMATION": "FİLM BİLGİLERİ",
@@ -1768,7 +1792,11 @@
   "Open the stream in Kodi, VLC or another player": "Akışı Kodi, VLC veya başka bir oynatıcıda açın",
   "Other player (system chooser)": "Diğer oynatıcı (sistem seçici)",
   "If your player is not listed above": "Oynatıcınız yukarıda listelenmiyorsa",
-  "Open": "Açık"
+  "Open": "Açık",
+  "Subtitle font size": "Altyazı yazı tipi boyutu",
+  "Subtitle color": "Altyazı rengi",
+  "Subtitle delay": "Altyazı gecikmesi",
+  "◀ ▶ to sync (±0.25 sec)": "◀ ▶ senkronize etmek için (±0,25 sn)"
  },
  "el": {
   "FILM INFORMATION": "ΠΛΗΡΟΦΟΡΙΕΣ ΤΑΙΝΙΑΣ",
@@ -2021,7 +2049,11 @@
   "Open the stream in Kodi, VLC or another player": "Ανοίξτε τη ροή σε Kodi, VLC ή άλλο πρόγραμμα αναπαραγωγής",
   "Other player (system chooser)": "Άλλος παίκτης (επιλογέας συστήματος)",
   "If your player is not listed above": "Εάν η συσκευή αναπαραγωγής σας δεν αναφέρεται παραπάνω",
-  "Open": "Ανοίξτε"
+  "Open": "Ανοίξτε",
+  "Subtitle font size": "Μέγεθος γραμματοσειράς υπότιτλων",
+  "Subtitle color": "Χρώμα υποτίτλων",
+  "Subtitle delay": "Καθυστέρηση υποτίτλων",
+  "◀ ▶ to sync (±0.25 sec)": "◀ ▶ για συγχρονισμό (±0,25 δευτ.)"
  },
  "ro": {
   "FILM INFORMATION": "INFORMAȚII FILM",
@@ -2274,7 +2306,11 @@
   "Open the stream in Kodi, VLC or another player": "Deschideți fluxul în Kodi, VLC sau alt player",
   "Other player (system chooser)": "Alt jucător (selector de sistem)",
   "If your player is not listed above": "Dacă jucătorul dvs. nu este listat mai sus",
-  "Open": "Deschide"
+  "Open": "Deschide",
+  "Subtitle font size": "Dimensiunea fontului subtitrarilor",
+  "Subtitle color": "Culoare subtitrare",
+  "Subtitle delay": "Întârziere subtitrare",
+  "◀ ▶ to sync (±0.25 sec)": "◀ ▶ pentru a sincroniza (±0,25 sec)"
  },
  "ru": {
   "FILM INFORMATION": "ИНФОРМАЦИЯ О ФИЛЬМЕ",
@@ -2527,7 +2563,11 @@
   "Open the stream in Kodi, VLC or another player": "Откройте поток в Kodi, VLC или другом плеере.",
   "Other player (system chooser)": "Другой игрок (выбор системы)",
   "If your player is not listed above": "Если вашего плеера нет в списке выше",
-  "Open": "Открыть"
+  "Open": "Открыть",
+  "Subtitle font size": "Размер шрифта субтитров",
+  "Subtitle color": "Цвет субтитров",
+  "Subtitle delay": "Задержка субтитров",
+  "◀ ▶ to sync (±0.25 sec)": "◀ ▶ для синхронизации (±0,25 с)"
  },
  "pl": {
   "FILM INFORMATION": "INFORMACJE O FILMIE",
@@ -2780,7 +2820,11 @@
   "Open the stream in Kodi, VLC or another player": "Otwórz strumień w Kodi, VLC lub innym odtwarzaczu",
   "Other player (system chooser)": "Inny gracz (wybór systemu)",
   "If your player is not listed above": "Jeśli Twojego odtwarzacza nie ma na powyższej liście",
-  "Open": "Otwórz"
+  "Open": "Otwórz",
+  "Subtitle font size": "Rozmiar czcionki napisów",
+  "Subtitle color": "Kolor napisów",
+  "Subtitle delay": "Opóźnienie napisów",
+  "◀ ▶ to sync (±0.25 sec)": "◀ ▶ do synchronizacji (±0,25 sek.)"
  },
  "nl": {
   "FILM INFORMATION": "FILMINFORMATIE",
@@ -3033,7 +3077,11 @@
   "Open the stream in Kodi, VLC or another player": "Open de stream in Kodi, VLC of een andere speler",
   "Other player (system chooser)": "Andere speler (systeemkiezer)",
   "If your player is not listed above": "Als uw speler hierboven niet wordt vermeld",
-  "Open": "Openen"
+  "Open": "Openen",
+  "Subtitle font size": "Lettergrootte ondertiteling",
+  "Subtitle color": "Kleur ondertiteling",
+  "Subtitle delay": "Vertraging ondertiteling",
+  "◀ ▶ to sync (±0.25 sec)": "◀ ▶ om te synchroniseren (±0,25 sec)"
  },
  "cs": {
   "FILM INFORMATION": "INFORMACE O FILMU",
@@ -3286,7 +3334,11 @@
   "Open the stream in Kodi, VLC or another player": "Otevřete stream v Kodi, VLC nebo jiném přehrávači",
   "Other player (system chooser)": "Jiný hráč (výběr systému)",
   "If your player is not listed above": "Pokud váš přehrávač není uveden výše",
-  "Open": "Otevřít"
+  "Open": "Otevřít",
+  "Subtitle font size": "Velikost písma titulků",
+  "Subtitle color": "Barva titulků",
+  "Subtitle delay": "Zpoždění titulků",
+  "◀ ▶ to sync (±0.25 sec)": "◀ ▶ k synchronizaci (±0,25 s)"
  },
  "hu": {
   "FILM INFORMATION": "FILM INFORMÁCIÓK",
@@ -3539,7 +3591,11 @@
   "Open the stream in Kodi, VLC or another player": "Nyissa meg az adatfolyamot Kodiban, VLC-ben vagy más lejátszóban",
   "Other player (system chooser)": "Másik játékos (rendszerválasztó)",
   "If your player is not listed above": "Ha a lejátszója nem szerepel a fenti listában",
-  "Open": "Nyissa meg"
+  "Open": "Nyissa meg",
+  "Subtitle font size": "Felirat betűmérete",
+  "Subtitle color": "Felirat színe",
+  "Subtitle delay": "Felirat késés",
+  "◀ ▶ to sync (±0.25 sec)": "◀ ▶ szinkronizáláshoz (±0,25 mp)"
  },
  "sv": {
   "FILM INFORMATION": "FILMINFORMATION",
@@ -3792,7 +3848,11 @@
   "Open the stream in Kodi, VLC or another player": "Öppna streamen i Kodi, VLC eller en annan spelare",
   "Other player (system chooser)": "Annan spelare (systemväljare)",
   "If your player is not listed above": "Om din spelare inte är listad ovan",
-  "Open": "Öppna"
+  "Open": "Öppna",
+  "Subtitle font size": "Teckenstorlek för textning",
+  "Subtitle color": "Textningsfärg",
+  "Subtitle delay": "Undertextens fördröjning",
+  "◀ ▶ to sync (±0.25 sec)": "◀ ▶ för att synkronisera (±0,25 sek)"
  },
  "da": {
   "FILM INFORMATION": "FILMINFORMATION",
@@ -4045,7 +4105,11 @@
   "Open the stream in Kodi, VLC or another player": "Åbn streamen i Kodi, VLC eller en anden afspiller",
   "Other player (system chooser)": "Anden spiller (systemvælger)",
   "If your player is not listed above": "Hvis din spiller ikke er angivet ovenfor",
-  "Open": "Åbn"
+  "Open": "Åbn",
+  "Subtitle font size": "Skriftstørrelse for undertekster",
+  "Subtitle color": "Undertekstfarve",
+  "Subtitle delay": "Undertekstforsinkelse",
+  "◀ ▶ to sync (±0.25 sec)": "◀ ▶ for at synkronisere (±0,25 sek.)"
  },
  "no": {
   "FILM INFORMATION": "FILMINFORMASJON",
@@ -4298,7 +4362,11 @@
   "Open the stream in Kodi, VLC or another player": "Åpne strømmen i Kodi, VLC eller en annen spiller",
   "Other player (system chooser)": "Annen spiller (systemvelger)",
   "If your player is not listed above": "Hvis spilleren din ikke er oppført ovenfor",
-  "Open": "Åpne"
+  "Open": "Åpne",
+  "Subtitle font size": "Skriftstørrelse for undertekster",
+  "Subtitle color": "Undertekstfarge",
+  "Subtitle delay": "Undertekstforsinkelse",
+  "◀ ▶ to sync (±0.25 sec)": "◀ ▶ for å synkronisere (±0,25 sek)"
  },
  "fi": {
   "FILM INFORMATION": "ELOKUVIEN TIEDOT",
@@ -4551,7 +4619,11 @@
   "Open the stream in Kodi, VLC or another player": "Avaa suoratoisto Kodissa, VLC:ssä tai toisessa soittimessa",
   "Other player (system chooser)": "Toinen pelaaja (järjestelmän valitsin)",
   "If your player is not listed above": "Jos soitintasi ei ole luettelossa yllä",
-  "Open": "Avaa"
+  "Open": "Avaa",
+  "Subtitle font size": "Tekstityksen kirjasinkoko",
+  "Subtitle color": "Tekstityksen väri",
+  "Subtitle delay": "Tekstityksen viive",
+  "◀ ▶ to sync (±0.25 sec)": "◀ ▶ synkronoidaksesi (±0,25 s)"
  },
  "uk": {
   "FILM INFORMATION": "ІНФОРМАЦІЯ ПРО ФІЛЬМ",
@@ -4804,7 +4876,11 @@
   "Open the stream in Kodi, VLC or another player": "Відкрийте потік у Kodi, VLC або іншому програвачі",
   "Other player (system chooser)": "Інший гравець (вибір системи)",
   "If your player is not listed above": "Якщо вашого гравця немає в списку вище",
-  "Open": "відкритий"
+  "Open": "відкритий",
+  "Subtitle font size": "Розмір шрифту субтитрів",
+  "Subtitle color": "Колір субтитрів",
+  "Subtitle delay": "Затримка субтитрів",
+  "◀ ▶ to sync (±0.25 sec)": "◀ ▶ для синхронізації (±0,25 с)"
  },
  "sr": {
   "FILM INFORMATION": "ИНФОРМАЦИЈЕ О ФИЛМУ",
@@ -5057,7 +5133,11 @@
   "Open the stream in Kodi, VLC or another player": "Open the stream in Kodi, VLC or another player",
   "Other player (system chooser)": "Other player (system chooser)",
   "If your player is not listed above": "If your player is not listed above",
-  "Open": "Отвори"
+  "Open": "Отвори",
+  "Subtitle font size": "Величина фонта титла",
+  "Subtitle color": "Боја титла",
+  "Subtitle delay": "Кашњење титлова",
+  "◀ ▶ to sync (±0.25 sec)": "◀ ▶ за синхронизацију (±0,25 сек)"
  },
  "hr": {
   "FILM INFORMATION": "PODACI O FILMU",
@@ -5310,7 +5390,11 @@
   "Open the stream in Kodi, VLC or another player": "Otvorite stream u Kodiju, VLC-u ili drugom playeru",
   "Other player (system chooser)": "Drugi igrač (birač sustava)",
   "If your player is not listed above": "Ako vaš igrač nije naveden gore",
-  "Open": "Otvoreno"
+  "Open": "Otvoreno",
+  "Subtitle font size": "Veličina fonta podnaslova",
+  "Subtitle color": "Boja podnaslova",
+  "Subtitle delay": "Kašnjenje titla",
+  "◀ ▶ to sync (±0.25 sec)": "◀ ▶ za sinkronizaciju (±0,25 s)"
  },
  "sl": {
   "FILM INFORMATION": "INFORMACIJE O FILMU",
@@ -5563,7 +5647,11 @@
   "Open the stream in Kodi, VLC or another player": "Odprite tok v Kodi, VLC ali drugem predvajalniku",
   "Other player (system chooser)": "Other player (system chooser)",
   "If your player is not listed above": "If your player is not listed above",
-  "Open": "Odpri"
+  "Open": "Odpri",
+  "Subtitle font size": "Velikost pisave podnapisov",
+  "Subtitle color": "Barva podnapisov",
+  "Subtitle delay": "Zakasnitev podnapisov",
+  "◀ ▶ to sync (±0.25 sec)": "◀ ▶ za sinhronizacijo (±0,25 s)"
  },
  "sk": {
   "FILM INFORMATION": "INFORMÁCIE O FILME",
@@ -5816,7 +5904,11 @@
   "Open the stream in Kodi, VLC or another player": "Otvorte stream v Kodi, VLC alebo inom prehrávači",
   "Other player (system chooser)": "Iný hráč (výber systému)",
   "If your player is not listed above": "Ak váš prehrávač nie je uvedený vyššie",
-  "Open": "Otvorte"
+  "Open": "Otvorte",
+  "Subtitle font size": "Veľkosť písma titulkov",
+  "Subtitle color": "Farba titulkov",
+  "Subtitle delay": "Oneskorenie titulkov",
+  "◀ ▶ to sync (±0.25 sec)": "◀ ▶ na synchronizáciu (±0,25 s)"
  },
  "he": {
   "FILM INFORMATION": "מידע על הסרט",
@@ -6069,7 +6161,11 @@
   "Open the stream in Kodi, VLC or another player": "פתח את הזרם בקודי, VLC או נגן אחר",
   "Other player (system chooser)": "שחקן אחר (בוחר מערכת)",
   "If your player is not listed above": "אם השחקן שלך לא מופיע למעלה",
-  "Open": "פתוח"
+  "Open": "פתוח",
+  "Subtitle font size": "גודל גופן כתוביות",
+  "Subtitle color": "צבע כתוביות",
+  "Subtitle delay": "עיכוב בכתוביות",
+  "◀ ▶ to sync (±0.25 sec)": "◀ ▶ לסנכרון (±0.25 שניות)"
  },
  "ar": {
   "FILM INFORMATION": "معلومات الفيلم",
@@ -6322,7 +6418,11 @@
   "Open the stream in Kodi, VLC or another player": "افتح الدفق في Kodi أو VLC أو مشغل آخر",
   "Other player (system chooser)": "لاعب آخر (منتقي النظام)",
   "If your player is not listed above": "إذا لم يكن اللاعب الخاص بك مدرجًا أعلاه",
-  "Open": "مفتوح"
+  "Open": "مفتوح",
+  "Subtitle font size": "حجم خط الترجمة",
+  "Subtitle color": "لون الترجمة",
+  "Subtitle delay": "تأخير الترجمة",
+  "◀ ▶ to sync (±0.25 sec)": "◀ ◀ للمزامنة (±0.25 ثانية)"
  },
  "hi": {
   "FILM INFORMATION": "फ़िल्म जानकारी",
@@ -6575,7 +6675,11 @@
   "Open the stream in Kodi, VLC or another player": "कोडी, वीएलसी या किसी अन्य प्लेयर में स्ट्रीम खोलें",
   "Other player (system chooser)": "अन्य खिलाड़ी (सिस्टम चयनकर्ता)",
   "If your player is not listed above": "यदि आपका खिलाड़ी ऊपर सूचीबद्ध नहीं है",
-  "Open": "खुला"
+  "Open": "खुला",
+  "Subtitle font size": "उपशीर्षक फ़ॉन्ट आकार",
+  "Subtitle color": "उपशीर्षक रंग",
+  "Subtitle delay": "उपशीर्षक विलंब",
+  "◀ ▶ to sync (±0.25 sec)": "◀ ▶ सिंक करने के लिए (±0.25 सेकंड)"
  },
  "zh-CN": {
   "FILM INFORMATION": "影片信息",
@@ -6828,7 +6932,11 @@
   "Open the stream in Kodi, VLC or another player": "在 Kodi、VLC 或其他播放器中打开流",
   "Other player (system chooser)": "其他玩家（系统选择器）",
   "If your player is not listed above": "如果您的玩家未在上面列出",
-  "Open": "打开"
+  "Open": "打开",
+  "Subtitle font size": "字幕字体大小",
+  "Subtitle color": "字幕颜色",
+  "Subtitle delay": "字幕延迟",
+  "◀ ▶ to sync (±0.25 sec)": "◀ ▶ 同步（±0.25 秒）"
  },
  "ko": {
   "FILM INFORMATION": "영화 정보",
@@ -7081,7 +7189,11 @@
   "Open the stream in Kodi, VLC or another player": "Kodi, VLC 또는 다른 플레이어에서 스트림을 엽니다.",
   "Other player (system chooser)": "다른 플레이어(시스템 선택기)",
   "If your player is not listed above": "귀하의 플레이어가 위에 나열되지 않은 경우",
-  "Open": "열기"
+  "Open": "열기",
+  "Subtitle font size": "자막 글꼴 크기",
+  "Subtitle color": "자막 색상",
+  "Subtitle delay": "자막 지연",
+  "◀ ▶ to sync (±0.25 sec)": "◀ ▶ 동기화 (±0.25초)"
  },
  "ja": {
   "FILM INFORMATION": "映画情報",
@@ -7334,7 +7446,11 @@
   "Open the stream in Kodi, VLC or another player": "Kodi、VLC、または別のプレーヤーでストリームを開きます",
   "Other player (system chooser)": "他のプレイヤー (システム選択者)",
   "If your player is not listed above": "お使いのプレーヤーが上にリストされていない場合",
-  "Open": "開く"
+  "Open": "開く",
+  "Subtitle font size": "字幕のフォントサイズ",
+  "Subtitle color": "字幕の色",
+  "Subtitle delay": "字幕の遅延",
+  "◀ ▶ to sync (±0.25 sec)": "◀ ▶ 同期 (±0.25 秒)"
  },
  "zh-TW": {
   "FILM INFORMATION": "影片訊息",
@@ -7587,7 +7703,11 @@
   "Open the stream in Kodi, VLC or another player": "在 Kodi、VLC 或其他播放器中開啟串流",
   "Other player (system chooser)": "其他玩家（系統選擇器）",
   "If your player is not listed above": "如果您的玩家未在上面列出",
-  "Open": "打開"
+  "Open": "打開",
+  "Subtitle font size": "字幕字體大小",
+  "Subtitle color": "字幕顏色",
+  "Subtitle delay": "字幕延遲",
+  "◀ ▶ to sync (±0.25 sec)": "◀ ▶ 同步（±0.25 秒）"
  },
  "id": {
   "FILM INFORMATION": "INFORMASI FILM",
@@ -7840,7 +7960,11 @@
   "Open the stream in Kodi, VLC or another player": "Buka streaming di Kodi, VLC atau pemutar lain",
   "Other player (system chooser)": "Pemain lain (pemilih sistem)",
   "If your player is not listed above": "Jika pemain Anda tidak tercantum di atas",
-  "Open": "Buka"
+  "Open": "Buka",
+  "Subtitle font size": "Ukuran font subjudul",
+  "Subtitle color": "Warna subjudul",
+  "Subtitle delay": "Penundaan subtitle",
+  "◀ ▶ to sync (±0.25 sec)": "◀ ▶ untuk menyinkronkan (±0,25 detik)"
  },
  "ms": {
   "FILM INFORMATION": "MAKLUMAT FILEM",
@@ -8093,7 +8217,11 @@
   "Open the stream in Kodi, VLC or another player": "Buka strim dalam Kodi, VLC atau pemain lain",
   "Other player (system chooser)": "Pemain lain (pemilih sistem)",
   "If your player is not listed above": "Jika pemain anda tidak disenaraikan di atas",
-  "Open": "Buka"
+  "Open": "Buka",
+  "Subtitle font size": "Saiz fon sari kata",
+  "Subtitle color": "Warna sari kata",
+  "Subtitle delay": "Kelewatan sari kata",
+  "◀ ▶ to sync (±0.25 sec)": "◀ ▶ untuk menyegerak (±0.25 saat)"
  },
  "fa": {
   "FILM INFORMATION": "اطلاعات فیلم",
@@ -8346,7 +8474,11 @@
   "Open the stream in Kodi, VLC or another player": "جریان را در Kodi، VLC یا پخش کننده دیگری باز کنید",
   "Other player (system chooser)": "پخش کننده دیگر (انتخاب کننده سیستم)",
   "If your player is not listed above": "اگر بازیکن شما در لیست بالا نیست",
-  "Open": "باز کنید"
+  "Open": "باز کنید",
+  "Subtitle font size": "اندازه فونت زیرنویس",
+  "Subtitle color": "رنگ زیرنویس",
+  "Subtitle delay": "تاخیر در زیرنویس",
+  "◀ ▶ to sync (±0.25 sec)": "◀ ▶ برای همگام سازی (±0.25 ثانیه)"
  },
  "vi": {
   "FILM INFORMATION": "THÔNG TIN PHIM",
@@ -8599,7 +8731,11 @@
   "Open the stream in Kodi, VLC or another player": "Mở luồng trong Kodi, VLC hoặc trình phát khác",
   "Other player (system chooser)": "Người chơi khác (người chọn hệ thống)",
   "If your player is not listed above": "Nếu trình phát của bạn không được liệt kê ở trên",
-  "Open": "Mở"
+  "Open": "Mở",
+  "Subtitle font size": "Kích thước phông chữ phụ đề",
+  "Subtitle color": "Màu phụ đề",
+  "Subtitle delay": "Độ trễ phụ đề",
+  "◀ ▶ to sync (±0.25 sec)": "◀ ► để đồng bộ hóa (±0,25 giây)"
  },
  "th": {
   "FILM INFORMATION": "ข้อมูลภาพยนตร์",
@@ -8852,6 +8988,10 @@
   "Open the stream in Kodi, VLC or another player": "เปิดสตรีมใน Kodi, VLC หรือเครื่องเล่นอื่น",
   "Other player (system chooser)": "ผู้เล่นอื่น (ตัวเลือกระบบ)",
   "If your player is not listed above": "หากเครื่องเล่นของคุณไม่อยู่ในรายการข้างต้น",
-  "Open": "เปิด"
+  "Open": "เปิด",
+  "Subtitle font size": "ขนาดตัวอักษรคำบรรยาย",
+  "Subtitle color": "สีของคำบรรยาย",
+  "Subtitle delay": "คำบรรยายล่าช้า",
+  "◀ ▶ to sync (±0.25 sec)": "◀ ▶ เพื่อซิงค์ (±0.25 วินาที)"
  }
 }

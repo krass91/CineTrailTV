@@ -108,6 +108,10 @@ class AddonViewModel(application: Application) : AndroidViewModel(application) {
     fun selectProfile(profileId: String) = settingsStore.selectProfile(profileId)
     fun setLanguage(language: AppLanguage) = settingsStore.setLanguage(language)
     fun setSubtitlePref(pref: String) = settingsStore.setSubtitlePref(pref)
+    fun setSubtitleSize(code: String) = settingsStore.setSubtitleSize(code)
+    fun setSubtitleColor(code: String) = settingsStore.setSubtitleColor(code)
+    fun setSubtitleDelay(ms: Int) = settingsStore.setSubtitleDelay(ms)
+    fun adjustSubtitleDelay(deltaMs: Int) = settingsStore.setSubtitleDelay(settingsStore.activeProfile().subtitleDelayMs + deltaMs)
     fun setAddonEnabled(addonId: String, enabled: Boolean) = settingsStore.setAddonEnabled(addonId, enabled)
 
     /** Debug-only helpers used by adb test intents. */

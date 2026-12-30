@@ -62,7 +62,11 @@ data class UserProfile(
     val language: AppLanguage = AppLanguage.BG,
     /** "auto", "off" or any canonical language code (bg, en, es, ...). */
     val subtitlePref: String = "auto",
-    val disabledAddonIds: Set<String> = emptySet()
+    val disabledAddonIds: Set<String> = emptySet(),
+    /** Subtitle look & timing (Stremio-style subtitle settings). */
+    val subtitleSize: String = "medium",
+    val subtitleColor: String = "white",
+    val subtitleDelayMs: Int = 0
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id)
@@ -70,6 +74,9 @@ data class UserProfile(
         put("language", language.code)
         put("subtitlePref", subtitlePref)
         put("disabledAddons", JSONArray(disabledAddonIds.toList()))
+        put("subtitleSize", subtitleSize)
+        put("subtitleColor", subtitleColor)
+        put("subtitleDelayMs", subtitleDelayMs)
     }
 
     companion object {
@@ -82,7 +89,10 @@ data class UserProfile(
                 name = name,
                 language = AppLanguage.fromCode(obj.nullableString("language")),
                 subtitlePref = obj.nullableString("subtitlePref") ?: "auto",
-                disabledAddonIds = disabled
+                disabledAddonIds = disabled,
+                subtitleSize = obj.nullableString("subtitleSize") ?: "medium",
+                subtitleColor = obj.nullableString("subtitleColor") ?: "white",
+                subtitleDelayMs = obj.optInt("subtitleDelayMs", 0)
             )
         }
     }
@@ -124,7 +134,10 @@ class SettingsStore(context: Context) {
             id = "p${System.currentTimeMillis()}",
             name = cleanName,
             language = current.activeProfile.language,
-            subtitlePref = current.activeProfile.subtitlePref
+            subtitlePref = current.activeProfile.subtitlePref,
+            subtitleSize = current.activeProfile.subtitleSize,
+            subtitleColor = current.activeProfile.subtitleColor,
+            subtitleDelayMs = current.activeProfile.subtitleDelayMs
         )
         update(current.copy(profiles = current.profiles + profile, activeProfileId = profile.id))
         return profile
@@ -159,6 +172,22 @@ class SettingsStore(context: Context) {
     fun setSubtitlePref(pref: String) {
         val id = activeProfile().id
         updateProfile(id) { it.copy(subtitlePref = pref) }
+    }
+
+    fun setSubtitleSize(code: String) {
+        val id = activeProfile().id
+        updateProfile(id) { it.copy(subtitleSize = code) }
+    }
+
+    fun setSubtitleColor(code: String) {
+        val id = activeProfile().id
+        updateProfile(id) { it.copy(subtitleColor = code) }
+    }
+
+    fun setSubtitleDelay(ms: Int) {
+        val id = activeProfile().id
+        val clamped = ms.coerceIn(-30_000, 30_000)
+        updateProfile(id) { it.copy(subtitleDelayMs = clamped) }
     }
 
     fun setAddonEnabled(addonId: String, enabled: Boolean) {

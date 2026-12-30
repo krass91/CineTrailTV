@@ -83,15 +83,23 @@ import com.cinetrail.tv.data.AddonSubtitle
 import com.cinetrail.tv.data.PreparedSubtitle
 import com.cinetrail.tv.data.SubtitleFormatException
 import com.cinetrail.tv.data.TorrentPhase
+import com.cinetrail.tv.data.findSubtitleColor
+import com.cinetrail.tv.data.findSubtitleSize
+import com.cinetrail.tv.data.formatSubtitleDelay
 import com.cinetrail.tv.data.languageDisplayName
 import com.cinetrail.tv.data.resolveLanguageCode
 import com.cinetrail.tv.player.CineRenderersFactory
 import com.cinetrail.tv.player.ExternalPlaybackService
 import com.cinetrail.tv.util.ExternalPlayerApp
 import com.cinetrail.tv.util.ExternalPlayers
+import com.cinetrail.tv.util.SubtitleCue
+import com.cinetrail.tv.util.parseSubtitleCues
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import androidx.compose.ui.text.style.TextAlign
 
 private const val P_ACTION_NONE = -1
 private const val P_ACTION_PLAY = 0
@@ -108,6 +116,7 @@ private const val P_ACTION_EXTERNAL = 10
 
 private const val SEEK_STEP_MS = 10_000L
 private const val VOLUME_STEP = 0.1f
+private const val SUBTITLE_DELAY_STEP_MS = 250
 
 private data class AudioTrackOption(
     val groupIndex: Int,
@@ -136,6 +145,10 @@ fun StreamPlayerScreen(
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val torrentState by viewModel.torrentState.collectAsStateWithLifecycle()
     val preferredSubtitle = settings.preferredSubtitleLanguage()
+    val activeProfile = settings.activeProfile
+    val subtitleSizeOption = findSubtitleSize(activeProfile.subtitleSize)
+    val subtitleColorValue = Color(findSubtitleColor(activeProfile.subtitleColor).argb)
+    val subtitleDelayMs = activeProfile.subtitleDelayMs
 
     val isTorrent = request.stream.isTorrent
     val directUrl = request.stream.directUrl
@@ -204,6 +217,7 @@ fun StreamPlayerScreen(
     var preparedSubtitle by remember { mutableStateOf<PreparedSubtitle?>(null) }
     var subtitlePanelVisible by remember { mutableStateOf(false) }
     var subtitlePanelIndex by remember { mutableIntStateOf(0) }
+    var subtitleCues by remember { mutableStateOf<List<SubtitleCue>>(emptyList()) }
 
     var audioOptions by remember { mutableStateOf<List<AudioTrackOption>>(emptyList()) }
     var audioAuto by remember { mutableStateOf(true) }
@@ -292,8 +306,11 @@ fun StreamPlayerScreen(
         subtitlePanelVisible = false
         speed = 1f
         exo.setPlaybackSpeed(1f)
+        subtitleCues = emptyList()
         exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
             .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+            .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
             .build()
         if (isTorrent) {
             torrentStarted = false
@@ -346,26 +363,16 @@ fun StreamPlayerScreen(
     }
 
     // ------------------------------------------------------------------ media loading
-    LaunchedEffect(effectiveUri, preparedSubtitle?.file?.absolutePath, reloadNonce) {
+    LaunchedEffect(effectiveUri, reloadNonce) {
         val uri = effectiveUri ?: return@LaunchedEffect
         val builder = MediaItem.Builder().setUri(uri)
         if (isTorrent) {
             val mime = mimeFromFileName(torrentState.fileName ?: fileNameHint)
             if (mime != null) builder.setMimeType(mime)
         }
-        preparedSubtitle?.let { sub ->
-            builder.setSubtitleConfigurations(
-                listOf(
-                    MediaItem.SubtitleConfiguration.Builder(Uri.fromFile(sub.file))
-                        .setId(SUBTITLE_TRACK_ID)
-                        .setMimeType(sub.mimeType)
-                        .setLanguage(sub.languageCode)
-                        .setLabel(sub.label)
-                        .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
-                        .build()
-                )
-            )
-        }
+        // Subtitles are rendered by our own overlay (SubtitleCues + Compose Text) instead of
+        // ExoPlayer's text renderer. This makes them locale-independent, fully styleable
+        // (font size / colour) and allows live sync offset adjustment without reloading the video.
         val startAt = if (exo.currentMediaItem != null) exo.currentPosition.coerceAtLeast(0L) else 0L
         exo.setMediaItem(builder.build(), startAt)
         exo.prepare()
@@ -406,28 +413,9 @@ fun StreamPlayerScreen(
                     }
                 }
                 audioOptions = options
-                // Subtitles: explicitly select our side-loaded addon track. ExoPlayer's automatic
-                // text selection compares the track language with the system locale and otherwise
-                // leaves a e.g. Bulgarian subtitle track unselected (nothing visible on screen).
+                // Embedded MKV text tracks stay hidden; addon subtitles are drawn by our overlay.
                 val textGroups = tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }
-                if (preparedSubtitle != null) {
-                    val target = textGroups.firstOrNull { g ->
-                        (0 until g.length).any { i -> g.getTrackFormat(i).id == SUBTITLE_TRACK_ID }
-                    }
-                    if (target != null) {
-                        val alreadySelected = (0 until target.length).any { target.isTrackSelected(it) }
-                        if (!alreadySelected) {
-                            exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
-                                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
-                                .clearOverridesOfType(C.TRACK_TYPE_TEXT)
-                                .setOverrideForType(TrackSelectionOverride(target.mediaTrackGroup, 0))
-                                .setPreferredTextLanguage(preparedSubtitle?.languageCode)
-                                .setSelectUndeterminedTextLanguage(true)
-                                .build()
-                        }
-                    }
-                } else if (textGroups.any { g -> (0 until g.length).any { g.isTrackSelected(it) } }) {
-                    // No addon subtitle chosen: hide embedded text tracks instead of showing random ones.
+                if (textGroups.any { g -> (0 until g.length).any { g.isTrackSelected(it) } }) {
                     exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
                         .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
                         .clearOverridesOfType(C.TRACK_TYPE_TEXT)
@@ -517,7 +505,8 @@ fun StreamPlayerScreen(
             positionMs = exo.currentPosition.coerceAtLeast(0L)
             val d = exo.duration
             if (d != C.TIME_UNSET && d > 0L) durationMs = d
-            delay(250L)
+            // 100 ms tick keeps the custom subtitle overlay tightly in sync with playback.
+            delay(100L)
         }
     }
 
@@ -526,17 +515,20 @@ fun StreamPlayerScreen(
         durationMs = 0L
     }
 
-    LaunchedEffect(preparedSubtitle?.file?.absolutePath) {
-        val params = exo.trackSelectionParameters.buildUpon()
-        if (preparedSubtitle == null) {
-            params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
-                .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+    // Parse the prepared SRT/VTT once; the overlay then shows the right cue for the current
+    // playback position, shifted by the user's subtitle delay.
+    LaunchedEffect(preparedSubtitle?.file?.absolutePath, preparedSubtitle?.mimeType) {
+        val sub = preparedSubtitle
+        subtitleCues = if (sub == null) {
+            emptyList()
         } else {
-            params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
-                .setPreferredTextLanguage(preparedSubtitle?.languageCode)
-                .setSelectUndeterminedTextLanguage(true)
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    if (!sub.file.exists()) return@runCatching emptyList()
+                    parseSubtitleCues(sub.file.readText(Charsets.UTF_8), vtt = sub.mimeType == MimeTypes.TEXT_VTT)
+                }.getOrDefault(emptyList())
+            }
         }
-        exo.trackSelectionParameters = params.build()
     }
 
     LaunchedEffect(overlayVisible, focusedAction, interactionTick, subtitlePanelVisible, audioPanelVisible, externalPanelVisible, fatalError) {
@@ -822,6 +814,8 @@ fun StreamPlayerScreen(
         if (subtitlePanelVisible) {
             if (!isDown) return true
             when {
+                isLeft -> viewModel.adjustSubtitleDelay(-SUBTITLE_DELAY_STEP_MS)
+                isRight -> viewModel.adjustSubtitleDelay(SUBTITLE_DELAY_STEP_MS)
                 isUp || code == AndroidKeyEvent.KEYCODE_CHANNEL_UP || code == AndroidKeyEvent.KEYCODE_PAGE_UP -> {
                     if (subtitlePanelIndex > 0) subtitlePanelIndex--
                 }
@@ -962,6 +956,7 @@ fun StreamPlayerScreen(
             .onPreviewKeyEvent { onKeyEvent(it) }
     ) {
         val compact = maxHeight < 600.dp
+        val screenHeightDp = maxHeight.value
         val side = if (compact) 38.dp else 56.dp
         val bottom = if (compact) 26.dp else 40.dp
         val buffering = playbackState == Player.STATE_IDLE || playbackState == Player.STATE_BUFFERING
@@ -994,6 +989,47 @@ fun StreamPlayerScreen(
             update = { it.player = exo },
             modifier = Modifier.fillMaxSize()
         )
+
+        // Custom subtitle overlay: rendered from the parsed SRT/VTT cues so it always shows
+        // (independent of system locale), uses the configured font size / colour and honours the
+        // manual subtitle delay for perfect sync.
+        if (!subtitlePanelVisible && !audioPanelVisible && !externalPanelVisible && fatalError == null) {
+            val activeCue = remember(positionMs, subtitleDelayMs, subtitleCues) {
+                findActiveCue(subtitleCues, positionMs - subtitleDelayMs)
+            }
+            if (!activeCue.isNullOrBlank()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = side + 24.dp)
+                        .padding(
+                            bottom = if (overlayVisible) {
+                                if (compact) 200.dp else 240.dp
+                            } else {
+                                if (compact) 48.dp else 68.dp
+                            }
+                        ),
+                    contentAlignment = Alignment.BottomCenter
+                ) {
+                    Text(
+                        text = activeCue,
+                        color = subtitleColorValue,
+                        fontFamily = Onest,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = (screenHeightDp * subtitleSizeOption.fraction).sp,
+                        lineHeight = (screenHeightDp * subtitleSizeOption.fraction * 1.22f).sp,
+                        textAlign = TextAlign.Center,
+                        style = androidx.compose.ui.text.TextStyle(
+                            shadow = Shadow(
+                                color = Color.Black,
+                                offset = Offset(0f, 2f),
+                                blurRadius = 8f
+                            )
+                        )
+                    )
+                }
+            }
+        }
 
         if (fatalError == null) {
             // Full-screen ident while torrent metadata / peer connection is being prepared.
@@ -1487,6 +1523,31 @@ fun StreamPlayerScreen(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = side)
                     )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = side)
+                            .padding(top = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = s.t(
+                                "Закъснение: ${formatSubtitleDelay(subtitleDelayMs, activeProfile.language)}",
+                                "Subtitle delay: ${formatSubtitleDelay(subtitleDelayMs, activeProfile.language)}"
+                            ),
+                            color = if (subtitleDelayMs != 0) Palette.GoldLight else Palette.TextSecondary,
+                            fontFamily = Onest,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.sp
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            text = s.t("◀ ▶ за синхронизиране (±0.25 сек)", "◀ ▶ to sync (±0.25 sec)"),
+                            color = Palette.TextTertiary,
+                            fontFamily = Onest,
+                            fontSize = 12.sp
+                        )
+                    }
                     Spacer(Modifier.height(10.dp))
 
                     if (subtitlesLoading && rawSubtitles.isEmpty()) {
@@ -2087,6 +2148,26 @@ private fun formatPlayerTime(ms: Long): String {
 
 private fun formatTimeOrLive(ms: Long, strings: Strings): String {
     return if (ms > 0L) formatPlayerTime(ms) else strings.t("--:--", "--:--")
+}
+
+/** Binary search for the cue active at [positionMs] (after applying the subtitle delay). */
+private fun findActiveCue(cues: List<SubtitleCue>, positionMs: Long): String? {
+    if (cues.isEmpty() || positionMs < 0L) return null
+    var low = 0
+    var high = cues.size - 1
+    var candidate = -1
+    while (low <= high) {
+        val mid = (low + high) ushr 1
+        if (cues[mid].startMs <= positionMs) {
+            candidate = mid
+            low = mid + 1
+        } else {
+            high = mid - 1
+        }
+    }
+    if (candidate < 0) return null
+    val cue = cues[candidate]
+    return if (positionMs < cue.endMs) cue.text else null
 }
 
 private fun formatSpeedFactor(value: Float): String =
