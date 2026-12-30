@@ -1571,7 +1571,7 @@ private fun SeeAllChip(strings: Strings, compact: Boolean, onClick: () -> Unit) 
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = strings.t("??? ?", "MORE ?"),
+            text = strings.t("ОЩЕ →", "MORE →"),
             color = if (focused) Color(0xFF1B1300) else Palette.GoldLight,
             fontFamily = Onest,
             fontWeight = FontWeight.Bold,
@@ -1592,7 +1592,7 @@ private fun LibraryImdbCatalogHeader(count: Int, compact: Boolean, side: android
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = strings.t("?????? ????? ?? IMDB", "ALL FILMS FROM IMDb"),
+            text = strings.t("ВСИЧКИ ФИЛМИ ОТ IMDB", "ALL FILMS FROM IMDb"),
             color = Palette.Gold,
             fontFamily = Montserrat,
             fontWeight = FontWeight.Bold,
@@ -1607,7 +1607,7 @@ private fun LibraryImdbCatalogHeader(count: Int, compact: Boolean, side: android
             contentPadding = PaddingValues(horizontal = 9.dp, vertical = 3.dp)
         ) {
             Text(
-                text = strings.t("2 000 000+ ?????", "2,000,000+ MOVIES"),
+                text = strings.t("2 000 000+ ФИЛМА", "2,000,000+ MOVIES"),
                 color = Palette.GoldLight,
                 fontFamily = Onest,
                 fontWeight = FontWeight.Bold,
@@ -1625,7 +1625,7 @@ private fun LibraryImdbCatalogHeader(count: Int, compact: Boolean, side: android
         Spacer(Modifier.width(12.dp))
         if (count > 0) {
             Text(
-                text = strings.t("$count ????????  ?  ??? ??? ?????", "$count loaded  ?  more on scroll"),
+                text = strings.t("$count заредени  •  още при скрол", "$count loaded  •  more on scroll"),
                 color = Palette.TextTertiary,
                 fontFamily = Onest,
                 fontWeight = FontWeight.Medium,
@@ -1658,7 +1658,7 @@ private fun LibraryImdbCatalogFooter(
                     CircularProgressIndicator(color = Palette.Gold, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(10.dp))
                     Text(
-                        text = strings.t("????????? ??? ????? ?? IMDb?", "Loading more films from IMDb?"),
+                        text = strings.t("Зареждаме още филми от IMDb…", "Loading more films from IMDb…"),
                         color = Palette.TextSecondary,
                         fontFamily = Onest,
                         fontSize = 13.sp
@@ -1682,7 +1682,7 @@ private fun LibraryImdbCatalogFooter(
             }
             state.films.isNotEmpty() -> {
                 Text(
-                    text = strings.t("???? ?? ????????  ?  ${state.films.size} ?????", "End of catalog  ?  ${state.films.size} films"),
+                    text = strings.t("Край на каталога  •  ${state.films.size} филма", "End of catalog  •  ${state.films.size} films"),
                     color = Palette.TextTertiary,
                     fontFamily = Onest,
                     fontSize = 12.sp

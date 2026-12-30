@@ -1,234 +1,165 @@
 # CineTrail TV 2.4.0
 
-**CineTrail TV** е вградено Android TV приложение с телевизионен канал за филмови трейлъри, пълна библиотека с IMDb каталог и поддръжка на **Stremio / Nuvio добавки** (каталози, метаданни, потоци, субтитри и Live TV). Включва вграден BitTorrent поток плейър (като Stremio) с готови субтитри от OpenSubtitles.
+**CineTrail TV** is an open-source Android TV application that turns IMDb movie trailers into a live TV channel, adds a huge movie library, and plays films through **Stremio / Nuvio addons** – a lightweight, TV-first alternative to Stremio.
 
-- **Готов APK:** [`CineTrail-TV-2.4.0.apk`](CineTrail-TV-2.4.0.apk) (в корена и в `dist/`)
-- **Пакет:** `com.cinetrail.tv`
-- **Версия:** 2.0.0 (versionCode 2)
-- **Android:** 7.0+ (API 24), оптимизирано за Android TV / Google TV / TV box дистанционни
-- **Размер:** ~40,2 MB (42 101 443 байта)
-- **Подпис:** release keystore `app/keystore/cinetrail-release.jks` (APK Signature Scheme v2 + v3)
-- **SHA-256 на APK:** `D6747BB012B672F0CED1B6C03A0432EC44DEC08A5F3AF0A8C531CD9793838270`
+**CineTrail TV** е приложение за Android TV, което превръща IMDb трейлърите в телевизионен канал, добавя огромна филмова библиотека и възпроизвежда филми чрез **Stremio / Nuvio добавки** – алтернатива на Stremio, създадена специално за телевизор.
 
----
-
-## Какво ново във 2.0.0
-
-- **Стартира в Библиотеката** – ТВ каналът с трейлъри **не тръгва автоматично**. На началния екран има голяма херо карта „ТЕЛЕВИЗИОНЕН КАНАЛ С ТРЕЙЛЪРИ“ – каналът стартира само когато го избереш.
-- **Никакви предварително инсталирани добавки** – чиста инсталация съдържа само вградената библиотека. Всяка добавка се инсталира отделно от потребителя (по URL, от списък с готови добавки или чрез Stremio вход), като при Stremio.
-- **Пълен IMDb каталог** – търсене, жанрове, десетилетия, сортиране и странициране из целия каталог (2 000 000+ филма).
-- **Stremio / Nuvio добавки** – manifest URL, каталози, метаданни, потоци, субтитри, Live TV (`tv`/`channel`).
-- **Вграден торент плейър** – Torrentio `infoHash` потоци се предават директно чрез `libtorrent4j` (само избраният файл), с локален Range HTTP сървър и ExoPlayer. Стартирането е като при Stremio: малък прозорец от начални парчета (current + 2 напред), така че филмът тръгва веднага щом първите мегабайти пристигнат, а не след изтегляне на целия файл.
-- **Избор на съвместим поток** – приложението проверява видео кодеците на устройството: H.264 потоците се подреждат първи, а HEVC/x265/10-bit/AV1 потоци, които устройството не може да декодира, се маркират с ⚠ и отиват в края.
-- **Субтитри от OpenSubtitles** – автоматично зареждане на субтитри на езика на интерфейса, всички езици на OpenSubtitles в настройките, нормализиране до UTF-8 SRT/VTT.
-- **37 езика на интерфейса** – BG и EN (вградени) + 35 машинно преведени речника (Stremio-подобен списък).
-- **Профили** – отделен език, режим на субтитрите и включени/изключени добавки за всеки профил.
-- **Stremio вход с QR код** – `link.stremio.com`, код за въвеждане и автоматичен импорт на добавките от Stremio профила.
-- **Live TV** – канали от инсталираните добавки.
-- **Плейър панел** – INFO, LIBRARY, LIVE TV, SETTINGS, IMDb, HIDE; изходът от канала връща към Библиотеката.
-- **„ГЛЕДАЙ ТВ ЕФИРА“** – преименуван бутон в информацията за филм (вместо „ГЛЕДАЙ ТВ ФИЛМА“).
-
----
-
-## Първо стартиране
-
-1. Инсталирай и отвори приложението – виждаш **Библиотеката** (вградени рафтове с филми и трейлъри). Няма инсталирани добавки.
-2. От херо картата или с **OK върху „ТЕЛЕВИЗИОНЕН КАНАЛ С ТРЕЙЛЪРИ“** пускаш ТВ канала с трейлъри (2026 → 1950, автоматично следващ трейлър).
-3. За филми по заявка: **Настройки → Добавки** и инсталирай:
-   - **Torrentio** (потоци/торенти),
-   - **OpenSubtitles v3** (субтитри),
-   - по избор: Cinemeta, Public Domain Movies, Famelack Live TV, Pluto TV, USA TV Next (готови добавки с едно натискане на OK),
-   - или въведи собствен URL на `manifest.json`, или влез със Stremio профил чрез QR код и импортирай добавките му.
-4. Върни се в Библиотеката → избери филм → **ГЛЕДАЙ ФИЛМА** → избери поток (първият е H.264, ако устройството няма HEVC декодер) → гледай.
-
-> Добавките са само списък с готови предложения в Настройки → Добавки. Нищо не се инсталира автоматично.
-
----
-
-## Телевизионен канал с трейлъри
-
-- Каналът е подреден **от най-новата година към най-старата** (2026 → 1950), до **14 популярни филма** на година от IMDb, с официален playable трейлър (HLS, MP4 fallback).
-- Трейлърите се сменят автоматично; накрая каналът се върти в цикъл.
-- Долна трета: заглавие, година, IMDb оценка, жанр, времетраене, сертификат и прогрес.
-- Канален bug: `CINETRAIL TV • 01 • В ЕФИРА` + часовник.
-- При буфериране/възстановяване – брандиран екран „Свързваме ефира…“.
-- При проблем с видео линк: MP4 fallback → нов подписан линк от IMDb → следващ трейлър.
-- **Каналът не се пуска сам при стартиране** – стартира се само от херо картата в Библиотеката или от бутон „ГЛЕДАЙ ТВ ЕФИРА“ в информацията за филм.
-- Изходът от канала (BACK → „КЪМ БИБЛИОТЕКАТА“ или действието LIBRARY в панела) връща в Библиотеката.
-
-### Управление в ефир (плейър)
-
-| Бутон | Действие |
+| | |
 |---|---|
-| **OK / Enter** | Показва/скрива панела |
-| **◀ / ▶** | Предишен / следващ трейлър (при затворен панел); при отворен панел – избор на действие |
-| **▼** | Панел с действия: *Информация*, *Библиотека*, *Live TV*, *Настройки*, *IMDb*, *Скрий* |
-| **▲** | Показва панела; във фокусирани действия – връща към ефира |
-| **MENU** | Директно отваря Библиотеката |
-| **CH+ / CH−**, **PageUp / PageDown** | Следващ / предишен трейлър |
-| **Play/Pause** | Пауза / продължаване |
-| **BACK** | Скрива панела; ако е скрит – диалог „Да излезем ли от канала?“ (*Остани в ефир* / *Към библиотеката*) |
+| **Download APK** | [`CineTrail-TV-2.4.0.apk`](CineTrail-TV-2.4.0.apk) (also in [`dist/`](dist/CineTrail-TV-2.4.0.apk)) |
+| **Version** | 2.4.0 (versionCode 6) |
+| **Package** | `com.cinetrail.tv` |
+| **Platform** | Android 7.0+ (API 24), optimised for Android TV / Google TV / TV boxes & D-pad remotes |
+| **Size** | ~40.2 MB (42,201,888 bytes) |
+| **Signature** | release keystore, APK Signature Scheme v2 + v3 |
+| **SHA-256** | `DFD283FFCF918297ADD4D6E1BA60392B22CFDD561EAFF0375D11F7D7D8E158E4` |
 
 ---
 
-## Библиотека и IMDb каталог
+## English
 
-- **Библиотека/Начало:** херо карта за ТВ канала → бързи действия (**IMDb Каталог**, **Live TV**, **Настройки**) → вградени рафтове („В ЕФИРА СЕГА“, година, ТОП ОЦЕНЕНИ, жанрове, всички години) → рафтове от инсталираните добавки.
-- **IMDb Каталог:** търсене в целия IMDb каталог (2 000 000+ заглавия), филтри по жанр и десетилетие, сортиране (Популярни / Топ оценени / Най-гледани), странициране.
-- Информация за филм: постер, фон, заглавие, година, премиера, времетраене, сертификат, жанрове, IMDb оценка/гласове, сюжет, трейлър; бутони **ГЛЕДАЙ ТВ ЕФИРА**, **ГЛЕДАЙ ФИЛМА** (потоци от добавките), **НАЗАД**.
+### What is CineTrail TV?
 
----
+CineTrail TV is a **Stremio / Nuvio alternative for Android TV**. It ships **no films, series, streams or addons** – it is only a player and catalog browser. You install the addons you want (Cinemeta, Torrentio, OpenSubtitles, Live TV addons, or your own manifest URLs) or sign in with Stremio via QR code to import your profile's addons.
 
-## Добавки (Stremio / Nuvio)
+- **Alternative to Stremio, built for the big screen:** D-pad-first UI, live trailer channel, profile-based settings, QR login, Stremio/Nuvio addon protocol.
+- **No bundled content:** the app contains zero pre-installed addons and hosts no copyrighted media. Everything you watch comes from the addons you choose.
+- **Works with Stremio and Nuvio addons:** catalogs, metadata, streams, subtitles and Live TV (`catalog`, `meta`, `stream`, `subtitles`, `tv` / `channel` resources), including Cinemeta, Torrentio, OpenSubtitles v3, Public Domain Movies, Famelack Live TV, Pluto TV, USA TV Next, or any manifest URL (`https://…/manifest.json`, `stremio://…`).
+- **The biggest trailer library:** a built-in IMDb programme turns official trailers into a 24/7 TV channel ordered **2026 → 1950** with auto-next, plus an endless **2,000,000+ movie IMDb catalog** and Cinemeta catalogs (Popular, Featured, New, genres, years) with infinite scrolling.
+- **Built-in torrent streaming:** Torrentio `infoHash` streams are downloaded only for the selected file through bundled `libtorrent4j` and served to ExoPlayer via a local Range HTTP server – no external torrent client needed.
+- **Subtitles that actually show:** OpenSubtitles v3 with all 73 OpenSubtitles languages, automatic selection in the interface language, custom font size, text colour and manual sync delay (±0.25 s steps, like Stremio).
+- **37 interface languages:** Bulgarian and English native strings + 35 machine-translated UI dictionaries.
+- **External players:** one button opens the current stream (including local torrent streams) in Kodi, VLC, MX Player or another installed video player, with a foreground service keeping the torrent server alive.
+- **Profiles:** separate language, subtitle preferences, subtitle style/delay and enabled addons for every profile.
+- **Live TV:** channels from TV addons with HLS/direct playback.
 
-- **Инсталиране:** Настройки → Добавки → **+ ДОБАВИ ПО URL** (`https://.../manifest.json` или `stremio://...`) или от **ГОТОВИ ДОБАВКИ** (Cinemeta, OpenSubtitles v3, Torrentio, Public Domain Movies, Famelack Live TV, Pluto TV, USA TV Next).
-- **Включване/изключване и премахване** – отделно за всеки профил.
-- **Поддържани ресурси:** `catalog`, `meta`, `stream`, `subtitles`, `tv`/`channel` (Live TV).
-- **Stremio вход с QR код:** Настройки → Stremio акаунт → **ВЛЕЗ С QR КОД** → отваря се `link.stremio.com/<код>` с QR изображение и код за въвеждане; след потвърждение в Stremio профила приложението взима `authKey`, имейла и импортира добавките от колекцията на профила. Парола не се въвежда и не се запазва.
-- URL адресите, манифестите и добавките са на потребителя; приложението не съдържа вградени добавки.
+### Screenshots (Android TV 1920×1080)
 
----
+| | |
+|---|---|
+| ![Library with Cinemeta catalogs](screenshots/20_v2_4_library.png) | ![Cinemeta catalog browser](screenshots/21_v2_4_catalog.png) |
+| ![Home](screenshots/10_v2_home.png) | ![IMDb catalog](screenshots/13_v2_imdb_catalog.png) |
+| ![Settings](screenshots/11_v2_settings.png) | ![Interface languages](screenshots/12_v2_languages.png) |
+| ![Streams](screenshots/14_v2_streams.png) | ![Torrent playback](screenshots/15_v2_playback.png) |
+| ![Player overlay](screenshots/17_v2_player_overlay.png) | ![Trailer channel](screenshots/19_v2_channel.png) |
 
-## Потоци, торенти и субтитри
+### Features in detail
 
-- **Списък с потоци:** заглавие, добавка, тип (торент/директен), размер, сийдъри, качество; H.264 потоците са първи, а HEVC/10-bit/AV1 (когато устройството няма хардуерен декодер) са с предупреждение ⚠ и в края.
-- **Вграден торент двигател (`libtorrent4j 2.1.0-38`, всички 4 ABI):**
-  - метаданните се взимат в отделна временна сесия;
-  - изтегля се **само избраният видео файл**;
-  - активен е малък плъзгащ се прозорец от парчета (текущо + 2 напред) с TOP_PRIORITY и time-critical deadlines – libtorrent не се разсейва с далечни „fast set“ парчета;
-  - локален HTTP сървър на `127.0.0.1` с `Range` заявки; заглавките се изпращат едва след като първото поискано парче е готово;
-  - ExoPlayer (Media3 1.8.0) + вграден FFmpeg аудио декодер за AC-3 / E-AC-3 / DTS и др.
-- **Скорост:** зависи изцяло от пиърите и сийдърите на избрания торент. При бавен рояк (напр. 200–500 KB/s) 1080p може да буферира; при добре сийднат торент стартира за секунди. Приложението показва пиъри, скорост и прогрес.
-- **Кодек:** на устройства/емулатори без хардуерен HEVC декодер файловете HEVC/x265 10-bit няма да се декодират – избери поток с H.264/x264 (приложението ги подрежда първи и обяснява грешката).
-- **Субтитри:** зареждат се от инсталираните subtitle добавки (напр. OpenSubtitles v3) за избрания език; поддържат се SRT/VTT (нормализирани до UTF-8), ASS/SSA се отхвърлят с ясно съобщение. Панел **СУБТИТРИ** в плейъра за ръчен избор.
-- **Live TV:** HLS/директни потоци от добавки с TV канали.
+**1. Trailer TV channel (does not auto-start)**
+- The app opens in the Library; the channel starts only when you select the hero card or "Watch TV Channel" on a film.
+- Official IMDb trailers (HLS with MP4 fallback), newest year to oldest (2026 → 1950), up to 14 popular films per year, auto-next and loop, lower-third info, channel bug and clock.
+- On playback errors: MP4 fallback → fresh IMDb signed URL → next trailer. Exit dialog returns to the Library.
 
----
+**2. Library & catalogs like Stremio**
+- Cinemeta (or any catalog addon) rows appear **first** in the Library with a **MORE →** button in every category header and a "See all" tile at the end of each row.
+- Full-screen addon catalog browser: poster grid, manifest filters (genre/year), **endless scrolling** in 50-film pages via `skip` pagination.
+- Built-in shelves (Now on Air, year, Top Rated, genres) also have **MORE →** which opens the IMDb catalog pre-filtered (exact year, genre, top rated).
+- At the bottom of the Library: **"ALL FILMS FROM IMDb"** endless grid that automatically appends 50 more films while scrolling through the 2M+ IMDb catalog.
 
-## Езици, субтитри и профили
+**3. Stremio / Nuvio addons**
+- Install by URL or from the ready-made list; enable/disable/remove per profile.
+- Stremio QR login: `link.stremio.com` QR code + sign-in code, polling until approved, then imports the addons from the Stremio profile (no password stored).
 
-- **37 езика на интерфейса** (Настройки → Език на интерфейса): BG, EN + AR, CS, DA, DE, EL, ES, FA, FI, FR, HE, HI, HR, HU, ID, IT, JA, KO, MS, NL, NO, PL, PT, PT-BR, RO, RU, SK, SL, SR, SV, TH, TR, UK, VI, ZH-CN, ZH-TW. BG и EN са оригинални текстове, останалите са машинно преведени речници в `assets/ui_translations.json` (динамичните съобщения с числа/имена падат към английски).
-- **Субтитри:** всички **73 езика на OpenSubtitles** + *Автоматично* (езикът на интерфейса) и *Изключени*. Изборът е от списък в Настройки → Субтитри (OpenSubtitles кодове и имена).
-- **Профили:** създаване, избор, преименуване, изтриване; всеки профил пази език, предпочитание за субтитри и изключени добавки.
+**4. Streams, torrents, subtitles**
+- Stream list with codec awareness: hardware HEVC is detected on Android 7–9 boxes by codec name; on HEVC-capable devices the addon seeder order is preserved like Stremio, only truly unsupported codecs (AV1 / Main10 without decoder) are moved to the end with a ⚠ warning.
+- Torrent engine (`libtorrent4j 2.1.0-38`, all 4 ABIs): separate metadata session, only the chosen file, 256 MB sequential read-ahead window, full-bandwidth focus on the awaited piece (fast start, MKV cues, seeks), 6-second stall recovery (`resume` + `forceReannounce`), no `AUTO_MANAGED` pauses, no fatal error screens on transient drops.
+- Custom subtitle overlay (SRT/VTT parser + Compose rendering): always visible above controls/buffering, independent of system locale; font size (4 levels), colour (6 colours) and sync delay adjustable in Settings → Subtitles and live in the player's SUBTITLES panel with ◀ ▶ (±0.25 s).
 
----
+**5. Installation**
+1. Copy `CineTrail-TV-2.4.0.apk` to your TV box (USB, network, Downloader, etc.).
+2. Allow installation from unknown sources.
+3. Open **CineTrail TV**, go to Settings → Addons and install Cinemeta, Torrentio, OpenSubtitles v3, etc. (or sign in with Stremio QR).
 
-## Инсталация на Android TV
-
-1. Копирайте `CineTrail-TV-2.4.0.apk` на телевизора/бокса (USB, локална мрежа, Downloader и др.).
-2. Разрешете инсталиране от неизвестни източници за файловия мениджър/Downloader.
-3. Инсталирайте и отворете **CineTrail TV**.
-
-Или през ADB:
-
+Via ADB:
 ```powershell
 adb install -r CineTrail-TV-2.4.0.apk
 adb shell am start -n com.cinetrail.tv/.MainActivity
 ```
 
-Изисквания: Android 7.0+ и активна интернет връзка. Приложението е landscape/fullscreen и крие системните ленти.
+### Tech stack & build
+
+- **Language:** Kotlin 2.4.20, Jetpack Compose (BOM 2026.09.00), Material 3
+- **Video:** AndroidX Media3 / ExoPlayer 1.8.0 + bundled FFmpeg audio decoder AAR (`app/libs/lib-decoder-ffmpeg-release.aar`)
+- **Torrents:** `org.libtorrent4j:libtorrent4j:2.1.0-38` + arm/arm64/x86/x86_64 native libraries
+- **Network/images:** OkHttp 4.12.0, Coil 2.7.0
+- **Build:** Gradle 9.7.1, AGP 9.1.0, compileSdk 37, targetSdk 36, minSdk 24, JDK 21
+- Build the release APK with `build-apk.bat` or `.\gradlew.bat assembleRelease`.
+
+### Legal & disclaimer
+
+CineTrail TV is a personal, non-commercial, open-source project. It is **not affiliated with IMDb, Stremio, Nuvio, Torrentio, OpenSubtitles or any addon provider**. The app does not host, bundle or distribute any films, streams, subtitles or addons; all content is provided by the addons installed by the user. Trailer metadata and videos come from IMDb's public endpoints. You are responsible for complying with the laws of your country and with the terms of the services and addons you use.
 
 ---
 
-## Данни и източници
+## Български
 
-- **Метаданни, оценки, постери и трейлъри:** IMDb – `https://api.graphql.imdb.com/` и IMDb CDN (`imdb-video.media-imdb.com`, `m.media-amazon.com`).
-- **Каталози, потоци, субтитри и Live TV:** единствено от добавките, инсталирани от потребителя (Stremio/Nuvio протокол).
-- **Кеш:** годините за канала се кешират в `files/catalog_cache/` за 4 часа; настройките – в `files/cinetrail_settings.json`; добавките – в `files/cinetrail_addons.json`; Stremio сесията – в `files/cinetrail_stremio.json`.
-- Приложението е лично, некомерсиално и не е свързано с IMDb, Stremio, Nuvio или Torrentio. Съдържанието и правата са на съответните собственици.
+### Какво е CineTrail TV?
 
----
+**CineTrail TV** е Android TV приложение – **алтернатива на Stremio и Nuvio**, направена за телевизор. Приложението **не съдържа филми, сериали, потоци или вградени добавки** – то е само плейър и каталог. Ти инсталираш добавките, които искаш (Cinemeta, Torrentio, OpenSubtitles, Live TV добавки или собствени manifest URL адреси) или влизаш в Stremio с QR код и импортираш добавките от профила си.
 
-## Технически стек
+- **Алтернатива на Stremio, създадена за големия екран:** интерфейс за дистанционно, ТВ канал с трейлъри, профили, QR вход и Stremio/Nuvio протокол за добавки.
+- **Без вградено съдържание:** нула предварително инсталирани добавки и никакви хостнати медии. Всичко, което гледаш, идва от добавките, които сам си избрал.
+- **Работи с добавки от Stremio и Nuvio:** каталози, метаданни, потоци, субтитри и Live TV (`catalog`, `meta`, `stream`, `subtitles`, `tv` / `channel`), включително Cinemeta, Torrentio, OpenSubtitles v3, Public Domain Movies, Famelack Live TV, Pluto TV, USA TV Next или произволен URL (`https://…/manifest.json`, `stremio://…`).
+- **Най-голямата библиотека от трейлъри:** вграден IMDb канал с официални трейлъри **2026 → 1950** с автоматично следващ и безкраен **IMDb каталог от 2 000 000+ филма**, плюс каталозите на Cinemeta (Popular, Featured, New, жанрове, години) с безкрайно скролване.
+- **Вграден торент плейър:** Torrentio `infoHash` потоци се теглят само за избрания файл чрез `libtorrent4j` и се сервират на ExoPlayer през локален Range HTTP сървър – без външен торент клиент.
+- **Субтитри, които наистина се виждат:** OpenSubtitles v3 с всички 73 езика на OpenSubtitles, автоматичен избор на езика на интерфейса, размер на шрифта, цвят и ръчна синхронизация (±0.25 сек, като в Stremio).
+- **37 езика на интерфейса:** български и английски оригинални текстове + 35 машинно преведени речника.
+- **Външни плеъри:** с един бутон отваряш потока (вкл. локалния торент поток) в Kodi, VLC, MX Player или друг инсталиран плеър, като foreground service пази торент сървъра жив.
+- **Профили:** отделен език, настройки на субтитрите и включени добавки за всеки профил.
+- **Live TV:** канали от TV добавки с HLS/директно възпроизвеждане.
 
-- **Език:** Kotlin 2.4.20, Jetpack Compose (BOM 2026.09.00), Material 3
-- **Видео:** AndroidX Media3 / ExoPlayer 1.8.0 (`media3-exoplayer`, `-hls`, `-dash`, `-decoder`, `-ui`) + FFmpeg аудио декодер AAR (`app/libs/lib-decoder-ffmpeg-release.aar`)
-- **Торенти:** `org.libtorrent4j:libtorrent4j:2.1.0-38` + android-arm / arm64 / x86 / x86_64
-- **Мрежа:** OkHttp 4.12.0 + `org.json`
-- **Изображения:** Coil 2.7.0
-- **Архитектура:** `MainActivity` → `CineTrailApp` (Compose navigation) → `LibraryScreen`, `PlayerScreen`, `DetailsScreen`, `ImdbCatalogScreen`, `StreamsScreen`, `StreamPlayerScreen`, `LiveTvScreen`, `SettingsScreen`, `AddonDetailsScreen`; `ChannelViewModel`, `AddonViewModel`; `data/` (`AddonManager`, `AddonModels`, `SettingsStore`, `Languages`, `ImdbCatalog`, `Models`); `player/` (`TorrentStreamer`, `DeviceCodecs`, `CineRenderersFactory`)
-- **Build:** Gradle 9.7.1, Android Gradle Plugin 9.1.0, compileSdk 37, targetSdk 36, minSdk 24, JDK 21
-- **Шрифтове:** Montserrat Bold и Onest variable (OFL, вградени в `res/font`)
-
-### Структура
-
-```
-CineTrailTV/
-├─ app/
-│  ├─ build.gradle.kts
-│  ├─ keystore/cinetrail-release.jks
-│  ├─ libs/lib-decoder-ffmpeg-release.aar
-│  └─ src/main/
-│     ├─ AndroidManifest.xml
-│     ├─ assets/ui_translations.json
-│     ├─ java/com/cinetrail/tv/
-│     │  ├─ MainActivity.kt
-│     │  ├─ ChannelViewModel.kt
-│     │  ├─ AddonViewModel.kt
-│     │  ├─ data/ (AddonManager, AddonModels, SettingsStore, Languages, ImdbCatalog, Models)
-│     │  ├─ player/ (TorrentStreamer, DeviceCodecs, CineRenderersFactory)
-│     │  ├─ util/Formatters.kt
-│     │  └─ ui/ (Theme, Components, CineTrailApp, PlayerScreen, LibraryScreen,
-│     │           DetailsScreen, ImdbCatalogScreen, StreamsScreen, StreamPlayerScreen,
-│     │           LiveTvScreen, SettingsScreen, AddonDetailsScreen, Strings)
-│     └─ res/ (икони, TV банер, шрифтове, тема)
-├─ tools/make_brand_assets.py
-├─ screenshots/
-├─ dist/CineTrail-TV-2.4.0.apk
-├─ CineTrail-TV-2.4.0.apk
-├─ build-apk.bat
-└─ README.md
-```
-
-### Повторно компилиране
-
-Gradle 9.7.1 изисква **JDK 21**. В текущата среда JDK 21 се намира в `C:\Users\krasi\.gradle\jdks\eclipse_adoptium-21-amd64-windows.2`.
-
-```bat
-build-apk.bat
-```
-
-или ръчно:
-
-```powershell
-$env:JAVA_HOME = "C:\Users\krasi\.gradle\jdks\eclipse_adoptium-21-amd64-windows.2"
-.\gradlew.bat assembleRelease --console=plain
-```
-
-Резултат: `app\build\outputs\apk\release\app-release.apk`. `build-apk.bat` го копира като `dist\CineTrail-TV-2.4.0.apk`.
-
----
-
-## Скрийншоти (Android TV емулатор 1920×1080)
+### Екранни снимки (Android TV 1920×1080)
 
 | | |
 |---|---|
-| ![Начало / Библиотека](screenshots/10_v2_home.png) | ![Настройки](screenshots/11_v2_settings.png) |
-| ![Езици на интерфейса](screenshots/12_v2_languages.png) | ![IMDb каталог](screenshots/13_v2_imdb_catalog.png) |
-| ![Потоци (H.264 първи)](screenshots/14_v2_streams.png) | ![Възпроизвеждане на торент](screenshots/15_v2_playback.png) |
-| ![Кадър от филма](screenshots/16_v2_playback_frame.png) | ![Плейър панел и субтитри](screenshots/17_v2_player_overlay.png) |
-| ![Изход към библиотеката](screenshots/18_v2_exit_dialog.png) | ![ТВ канал с трейлъри](screenshots/19_v2_channel.png) |
+| ![Библиотека с Cinemeta каталози](screenshots/20_v2_4_library.png) | ![Каталог на Cinemeta](screenshots/21_v2_4_catalog.png) |
+| ![Начало](screenshots/10_v2_home.png) | ![IMDb каталог](screenshots/13_v2_imdb_catalog.png) |
+| ![Настройки](screenshots/11_v2_settings.png) | ![Езици на интерфейса](screenshots/12_v2_languages.png) |
+| ![Потоци](screenshots/14_v2_streams.png) | ![Възпроизвеждане на торент](screenshots/15_v2_playback.png) |
+| ![Панел на плейъра](screenshots/17_v2_player_overlay.png) | ![ТВ канал с трейлъри](screenshots/19_v2_channel.png) |
 
----
+### Функции в детайли
 
-## Проверено
+**1. ТВ канал с трейлъри (не тръгва сам)**
+- Приложението стартира в Библиотеката; каналът тръгва само когато избереш херо картата или „ГЛЕДАЙ ТВ ЕФИРА“ от филм.
+- Официални IMDb трейлъри (HLS с MP4 fallback), от най-новата към най-старата година (2026 → 1950), до 14 популярни филма на година, автоматично следващ и цикъл, долна трета, канален bug и часовник.
+- При грешка: MP4 fallback → нов подписан линк от IMDb → следващ трейлър. Изходът връща в Библиотеката.
 
-- ✅ `assembleDebug` и `assembleRelease` (v2.0.0) – успешно; APK подписан (v2/v3), `apksigner verify` – успешно
-- ✅ Чиста инсталация: няма предварително инсталирани добавки; стартира в Библиотеката; каналът не тръгва сам
-- ✅ Канал с трейлъри: стартира от херо картата, автоматично следващ трейлър, изход → Библиотека
-- ✅ IMDb каталог: зареждане на филми, търсене, жанрове, десетилетия
-- ✅ Инсталиране на OpenSubtitles v3 (след поправка на HTTP заявките в IO нишка) и автоматично прикачване на български субтитри
-- ✅ Torrentio: списък с 100+ потока; H.264 потоците са първи; HEVC/10-bit са маркирани ⚠ на емулатор без HEVC декодер
-- ✅ Реално възпроизвеждане на филм от торент (Ray Gunn, H.264 1080p) – видео и звук в ExoPlayer през локалния Range сървър, след поправките: HTTP заглавки, отделна metadata сесия, плъзгащ се прозорец от парчета с TOP_PRIORITY и time-critical deadlines
-- ✅ 37 езика на интерфейса (35 машинно преведени речника в `assets/ui_translations.json`) и 73 езика на субтитрите
-- ✅ Stremio QR код: създаване на код/линк/QR изображение и polling до чакащо потвърждение
+**2. Библиотека и каталози като в Stremio**
+- Редовете на Cinemeta (или друга каталог добавка) са **първи** в Библиотеката, с бутон **ОЩЕ →** в заглавието на всяка категория и плочка „ВСИЧКИ →“ в края на реда.
+- Пълен екран за каталог на добавка: мрежа от постери, филтри от манифеста (жанр/година) и **безкрайно скролване** по 50 филма чрез `skip` пагинация.
+- Вградените категории (В ЕФИРА СЕГА, година, ТОП ОЦЕНЕНИ, жанрове) също имат **ОЩЕ →**, който отваря IMDb каталога предфилтриран (точна година, жанр, топ оценени).
+- В дъното на Библиотеката: **„ВСИЧКИ ФИЛМИ ОТ IMDB“** – безкрайна мрежа, която автоматично добавя по 50 нови филма при скрол из целия IMDb каталог (2 000 000+ заглавия).
 
-## Ограничения и бележки
+**3. Stremio / Nuvio добавки**
+- Инсталиране по URL или от готов списък; включване/изключване/премахване за всеки профил.
+- Stremio QR вход: QR код и код за `link.stremio.com`, polling до потвърждение, после автоматичен импорт на добавките от Stremio профила (без запазване на парола).
 
-- Реално физическо Android TV устройство не е налично за тест – валидацията е на Android TV емулатор (Android 11, 1080p) с ADB входове.
-- Потокът зависи от пиъри/сийдъри: при слаб рояк 1080p може да буферира; при добре сийднат торент стартира бързо.
-- Устройства/емулатори без хардуерен HEVC Main10 или AV1 декодер не могат да възпроизвеждат такива потоци – използвай H.264/x264 потоците (те са първи в списъка).
-- Stremio входът е тестван до чакащо потвърждение (без реален Stremio акаунт/телефон в средата).
-- ASS/SSA субтитри не се поддържат от плейъра; използват се SRT/VTT.
-- Сериали и YouTube-само потоци от добавки не са пълноценно поддържани (външните YouTube потоци се отварят в YouTube приложение).
-- Динамичните текстове с числа/имена в непреведените речници падат към английски.
+**4. Потоци, торенти, субтитри**
+- Списък с потоци със съобразяване на кодеците: хардуерен HEVC се разпознава на Android 7–9 TV box-ове по име на кодека; на устройство с HEVC декодер се запазва подредбата по сийдъри като в Stremio, а само наистина неподдържаните (AV1 / Main10 без декодер) отиват в края с ⚠.
+- Торент двигател (`libtorrent4j 2.1.0-38`, всички 4 ABI): отделна metadata сесия, само избраният файл, 256 MB последователен прозорец напред, пълна честотна лента върху чаканото парче (бърз старт, MKV cues, seek), възстановяване при 6 сек застой (`resume` + `forceReannounce`), без `AUTO_MANAGED` паузи и без екрани за грешка при временни прекъсвания.
+- Собствен субтитри слой (SRT/VTT парсер + Compose): винаги видим над контролите и буферирането, независимо от системния език; размер на шрифта (4 нива), цвят (6 цвята) и закъснение за синхронизация – в Настройки → Субтитри и на живо в панела СУБТИТРИ с ◀ ▶ (±0.25 сек).
+
+**5. Инсталация**
+1. Копирай `CineTrail-TV-2.4.0.apk` на телевизора/бокса (USB, мрежа, Downloader и др.).
+2. Разреши инсталиране от неизвестни източници.
+3. Отвори **CineTrail TV** → Настройки → Добавки и инсталирай Cinemeta, Torrentio, OpenSubtitles v3 и др. (или влез със Stremio QR код).
+
+През ADB:
+```powershell
+adb install -r CineTrail-TV-2.4.0.apk
+adb shell am start -n com.cinetrail.tv/.MainActivity
+```
+
+### Технологии и компилиране
+
+- **Език:** Kotlin 2.4.20, Jetpack Compose (BOM 2026.09.00), Material 3
+- **Видео:** AndroidX Media3 / ExoPlayer 1.8.0 + вграден FFmpeg аудио декодер (`app/libs/lib-decoder-ffmpeg-release.aar`)
+- **Торенти:** `org.libtorrent4j:libtorrent4j:2.1.0-38` + arm/arm64/x86/x86_64
+- **Мрежа/изображения:** OkHttp 4.12.0, Coil 2.7.0
+- **Build:** Gradle 9.7.1, AGP 9.1.0, compileSdk 37, targetSdk 36, minSdk 24, JDK 21
+- Release APK: `build-apk.bat` или `.\gradlew.bat assembleRelease`.
+
+### Правно уточнение
+
+CineTrail TV е личен, некомерсиален open-source проект и **не е свързан с IMDb, Stremio, Nuvio, Torrentio, OpenSubtitles или доставчици на добавки**. Приложението не хоства, не съдържа и не разпространява филми, потоци, субтитри или добавки; цялото съдържание идва от добавките, инсталирани от потребителя. Метаданните и трейлърите идват от публичните endpoint-и на IMDb. Отговорността за спазване на законите в твоята държава и условията на използваните услуги и добавки е твоя.
