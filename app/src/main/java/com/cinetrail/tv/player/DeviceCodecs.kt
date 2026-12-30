@@ -32,7 +32,7 @@ object DeviceCodecs {
             if (info.supportedTypes.none { it.equals("video/hevc", ignoreCase = true) }) continue
             val caps = runCatching { info.getCapabilitiesForType("video/hevc") }.getOrNull() ?: continue
             val video = caps.videoCapabilities ?: continue
-            val hardware = runCatching { info.isHardwareAccelerated }.getOrDefault(false)
+            val hardware = isHardwareCodec(info)
             val sizeOk = runCatching { video.isSizeSupported(1920, 1080) }.getOrDefault(false)
             val profiles = caps.profileLevels
             val hasMain10 = profiles.any { level ->
@@ -55,9 +55,26 @@ object DeviceCodecs {
         for (info in list.codecInfos) {
             if (info.isEncoder) continue
             if (info.supportedTypes.none { it.equals(mime, ignoreCase = true) }) continue
-            if (runCatching { info.isHardwareAccelerated }.getOrDefault(false)) return true
+            if (isHardwareCodec(info)) return true
         }
         return false
+    }
+
+    /**
+     * Hardware check that also works on Android 7–9 TV boxes: MediaCodecInfo.isHardwareAccelerated
+     * exists only from API 29, so older devices are classified by the codec name (Android's
+     * software codecs are OMX.google.* / c2.android.*, vendor TV-box decoders are hardware).
+     */
+    private fun isHardwareCodec(info: MediaCodecInfo): Boolean {
+        val flagged = runCatching { info.isHardwareAccelerated }.getOrNull()
+        if (flagged != null) return flagged
+        val name = info.name.lowercase()
+        val software = name.startsWith("omx.google.") ||
+            name.startsWith("c2.android.") ||
+            name.startsWith("omx.ffmpeg.") ||
+            name.startsWith("c2.ffmpeg.") ||
+            name.contains(".sw.")
+        return !software
     }
 
     private fun streamText(streamTitle: String?, streamName: String?, quality: String?): String =
@@ -92,8 +109,14 @@ object DeviceCodecs {
     fun streamRank(streamTitle: String?, streamName: String?, quality: String?): Int {
         val text = streamText(streamTitle, streamName, quality)
         if (isUnsupported(text)) return 2
-        val h264 = listOf("x264", "h264", "h.264", "avc").any { text.contains(it) }
-        return if (h264) 0 else 1
+        // On devices with hardware HEVC keep the addon's seeder order for all supported codecs
+        // (top-seeded releases are usually HEVC/x265 and play fine, like in Stremio). Only when
+        // the device cannot decode HEVC at all, explicitly H.264 streams are preferred.
+        if (!supportsHevc) {
+            val h264 = listOf("x264", "h264", "h.264", "avc").any { text.contains(it) }
+            return if (h264) 0 else 1
+        }
+        return 0
     }
 
     /** Short label for the unsupported codec, used in warning badges. */

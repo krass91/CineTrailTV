@@ -212,7 +212,7 @@ class TorrentStreamer(context: Context) {
         // Keep only the first few pieces enabled so libtorrent cannot wander off to random
         // rarest-first / fast-set pieces far away from the playback position.
         synchronized(run.priorityLock) {
-            run.demands[0] = StreamDemand(0, 0L, 1)
+            run.demands[0] = StreamDemand(0, 0L, PRIORITY_WINDOW)
         }
         applyPriorities(run)
         Log.d(TAG, "pieceLen=${info.pieceLength()} pieces=${info.numPieces()} firstPiece=${run.firstPieceIndex}")
@@ -312,10 +312,6 @@ class TorrentStreamer(context: Context) {
                         )
                     } else current
                 }
-                // Keep the swarm "interested": extend a bounded prefetch window whenever all
-                // currently wanted pieces have completed so peers are never dropped between
-                // reads (this is what made playback stall between pieces and after seeks).
-                applyPriorities(run)
                 if (BuildConfig.DEBUG && handle != null) {
                     val queue = runCatching { handle.getDownloadQueue() }.getOrNull().orEmpty()
                     val queueText = queue.take(8).joinToString(",") { "${it.pieceIndex()}:${it.finished()}/${it.blocksInPiece()}" }
@@ -470,8 +466,11 @@ class TorrentStreamer(context: Context) {
                 // prevents ExoPlayer's read timeout from expiring while libtorrent is still gathering
                 // the opening piece(s) from peers.
                 waitForPiece(run, handle, info, fileIndex, rangeStart, demand, socket)
-                // Now that playback can start, keep a few pieces ahead enabled for a smooth stream.
-                demand.piecesAhead = PRIORITY_WINDOW
+                // Now that playback can start, keep a large sequential window enabled ahead of
+                // the reader (the whole selected file is downloaded in order, never just 1 piece).
+                val pieceLen = info.pieceLength().coerceAtLeast(1)
+                val rangeBytes = rangeEnd - rangeStart + 1
+                demand.piecesAhead = if (rangeBytes <= pieceLen * 4L) 3 else PRIORITY_WINDOW
                 applyPriorities(run)
                 val fileName = files.filePath(fileIndex)
                 val header = buildString {
@@ -513,10 +512,14 @@ class TorrentStreamer(context: Context) {
     }
 
     /**
-     * Enables only the pieces needed by the active HTTP readers (plus a small read-ahead window)
-     * and marks everything else as IGNORE. Some libtorrent swarms otherwise keep fetching random
-     * "fast set" pieces far away from the playback position, which makes the opening seconds
-     * arrive painfully slowly.
+     * Stremio-style sequential streaming window.
+     *
+     * The whole selected file stays enabled in a large sliding window (32 pieces ≈ 64–128 MB)
+     * around every active HTTP reader, with all pieces at equal DEFAULT priority so libtorrent's
+     * SEQUENTIAL_DOWNLOAD flag downloads them in order. This keeps many pieces wanted at all
+     * times (peers stay connected and contribute at full swarm speed) while never downloading
+     * far-away pieces or the entire file. Urgent pieces (the first pieces of a reader / tail cues
+     * probe) get time-critical deadlines via [refreshDeadlines].
      */
     private fun applyPriorities(run: TorrentRun) {
         val handle = run.handle ?: return
@@ -529,23 +532,25 @@ class TorrentStreamer(context: Context) {
             run.demands.values.forEach { demand ->
                 val offset = demand.offset.coerceIn(0L, (run.fileSize - 1L).coerceAtLeast(0L))
                 val first = runCatching { info.mapFile(fileIndex, offset, 1).piece() }.getOrNull() ?: return@forEach
-                val end = min(pieces, first + demand.piecesAhead)
+                val end = min(pieces, first + demand.piecesAhead.coerceIn(1, PRIORITY_WINDOW))
                 for (p in first until end) computed.add(p)
             }
-            if (computed.isEmpty()) return
-            // Never let all wanted pieces be complete: libtorrent then considers the torrent
-            // finished and disconnects every peer. Whenever the active window is fully downloaded,
-            // keep one incomplete piece enabled and prefetch a bounded window ahead of it.
+            if (computed.isEmpty()) {
+                val start = run.firstPieceIndex.coerceIn(0, (pieces - 1).coerceAtLeast(0))
+                for (p in start until min(pieces, start + PRIORITY_WINDOW)) computed.add(p)
+            }
+            // If the whole window is already downloaded, extend a little so libtorrent never
+            // considers the torrent finished and disconnects all peers while the player is busy.
             val fileLast = runCatching {
                 info.mapFile(fileIndex, (run.fileSize - 1L).coerceAtLeast(0L), 1).piece()
             }.getOrDefault(pieces - 1)
-            val maxDemand = computed.maxOrNull() ?: 0
-            val prefetchLimit = min(fileLast, maxDemand + PREFETCH_AHEAD_PIECES)
+            val maxWindow = computed.maxOrNull() ?: 0
+            val extendLimit = min(fileLast, maxWindow + PREFETCH_AHEAD_PIECES)
             var incomplete = computed.count { p ->
                 p in 0 until pieces && !runCatching { handle.havePiece(p) }.getOrDefault(false)
             }
-            var next = maxDemand + 1
-            while (incomplete < 1 && next <= prefetchLimit && next < pieces) {
+            var next = maxWindow + 1
+            while (incomplete < 1 && next <= extendLimit && next < pieces) {
                 computed.add(next)
                 if (!runCatching { handle.havePiece(next) }.getOrDefault(false)) incomplete++
                 next++
@@ -555,25 +560,24 @@ class TorrentStreamer(context: Context) {
             window = computed
         }
         val priorities = Priority.array(Priority.IGNORE, pieces)
-        window.forEach { p -> if (p in 0 until pieces) priorities[p] = Priority.TOP_PRIORITY }
+        window.forEach { p -> if (p in 0 until pieces) priorities[p] = Priority.DEFAULT }
+        // Pieces each reader is actually waiting for get TOP_PRIORITY so a seek, the opening
+        // piece or the MKV cues probe at the end of the file jump the sequential queue. All other
+        // window pieces stay DEFAULT and are downloaded in order by SEQUENTIAL_DOWNLOAD.
+        synchronized(run.priorityLock) {
+            run.demands.values.forEach { demand ->
+                val offset = demand.offset.coerceIn(0L, (run.fileSize - 1L).coerceAtLeast(0L))
+                val first = runCatching { info.mapFile(fileIndex, offset, 1).piece() }.getOrNull() ?: return@forEach
+                val urgent = min(3, demand.piecesAhead.coerceAtLeast(1))
+                for (k in 0 until urgent) {
+                    val p = first + k
+                    if (p in 0 until pieces) priorities[p] = Priority.TOP_PRIORITY
+                }
+            }
+        }
         runCatching { handle.prioritizePieces(priorities) }
             .onFailure { Log.d(TAG, "prioritizePieces failed: ${it.message}") }
-        // Deadlines make peers drop other requests and deliver these pieces first.
-        val first = window.minOrNull() ?: return
-        for (k in 0 until 8) {
-            val p = first + k
-            if (p in window) runCatching { handle.setPieceDeadline(p, 60 + k * 60) }
-        }
-        Log.d(TAG, "Priority window $first..${window.maxOrNull()} (${window.size} pieces)")
-    }
-
-    /** Re-arms libtorrent time-critical deadlines for the active priority window. */
-    private fun refreshDeadlines(run: TorrentRun, handle: TorrentHandle) {
-        val window = run.priorityWindow ?: return
-        var order = 0
-        for (p in window.sorted()) {
-            runCatching { handle.setPieceDeadline(p, 400 + (order++) * 120) }
-        }
+        Log.d(TAG, "Priority window ${window.minOrNull()}..${window.maxOrNull()} (${window.size} pieces)")
     }
 
     /**
@@ -612,9 +616,6 @@ class TorrentStreamer(context: Context) {
         while (!handle.havePiece(piece) && run.active) {
             demand.offset = offset
             applyPriorities(run)
-            // Refresh piece deadlines so stalled block requests are dropped and re-requested from
-            // other peers (time-critical mode) instead of waiting for a slow peer's timeout.
-            if (tick % 3 == 0) refreshDeadlines(run, handle)
             if (tick % 4 == 0 && tick > 0 && clientDisconnected(socket)) {
                 throw IOException("Client disconnected while waiting for piece")
             }
@@ -695,7 +696,6 @@ class TorrentStreamer(context: Context) {
                 while (!handle.havePiece(piece) && run.active) {
                     demand.offset = position
                     applyPriorities(run)
-                    if (tick % 3 == 0) refreshDeadlines(run, handle)
                     if (tick % 4 == 0 && tick > 0 && clientDisconnected(socket)) {
                         throw IOException("Client disconnected while waiting for piece")
                     }
@@ -846,10 +846,11 @@ class TorrentStreamer(context: Context) {
          * sliding window (current piece + a couple ahead) makes the piece picker behave almost
          * sequentially even when it ignores priority ordering or the sequential flag.
          */
-        const val PRIORITY_WINDOW = 3
+        /** Sequential window kept enabled around active readers (32 pieces ≈ 64–128 MB). */
+        const val PRIORITY_WINDOW = 32
 
-        /** Extra pieces downloaded ahead of the active read position to absorb slow peers. */
-        const val PREFETCH_AHEAD_PIECES = 12
+        /** Extra pieces enabled when the whole window is already downloaded (keeps peers alive). */
+        const val PREFETCH_AHEAD_PIECES = 8
 
         val VIDEO_EXTENSIONS = listOf(".mkv", ".mp4", ".m4v", ".webm", ".avi", ".mov", ".ts")
 

@@ -242,7 +242,15 @@
   "Muted": "Disattivato",
   "Audio tracks are still loading…": "Le tracce audio sono ancora in caricamento...",
   "UNMUTE": "ATTIVA",
-  "MUTE": "MUTO"
+  "MUTE": "MUTO",
+  "The stream is not ready yet. Wait a second and try again.": "Lo streaming non è ancora pronto. Aspetta un secondo e riprova.",
+  "Could not open an external player. Install Kodi, VLC or another video player.": "Impossibile aprire un lettore esterno. Installa Kodi, VLC o un altro lettore video.",
+  "EXTERNAL": "ESTERNO",
+  "EXTERNAL PLAYER": "GIOCATORE ESTERNO",
+  "Open the stream in Kodi, VLC or another player": "Apri lo streaming in Kodi, VLC o un altro lettore",
+  "Other player (system chooser)": "Altro giocatore (scelta del sistema)",
+  "If your player is not listed above": "Se il tuo lettore non è elencato sopra",
+  "Open": "Aperto"
  },
  "fr": {
   "FILM INFORMATION": "INFORMATIONS SUR LE FILM",
@@ -487,7 +495,15 @@
   "Muted": "En sourdine",
   "Audio tracks are still loading…": "Les pistes audio sont toujours en cours de chargement…",
   "UNMUTE": "RÉACTIVER LE SOURdine",
-  "MUTE": "MUET"
+  "MUTE": "MUET",
+  "The stream is not ready yet. Wait a second and try again.": "Le flux n'est pas encore prêt. Attendez une seconde et réessayez.",
+  "Could not open an external player. Install Kodi, VLC or another video player.": "Impossible d'ouvrir un lecteur externe. Installez Kodi, VLC ou un autre lecteur vidéo.",
+  "EXTERNAL": "EXTERNE",
+  "EXTERNAL PLAYER": "JOUEUR EXTERNE",
+  "Open the stream in Kodi, VLC or another player": "Ouvrez le flux dans Kodi, VLC ou un autre lecteur",
+  "Other player (system chooser)": "Autre joueur (sélecteur de système)",
+  "If your player is not listed above": "Si votre lecteur n'est pas répertorié ci-dessus",
+  "Open": "Ouvert"
  },
  "es": {
   "FILM INFORMATION": "INFORMACIÓN DE LA PELÍCULA",
@@ -732,7 +748,15 @@
   "Muted": "silenciado",
   "Audio tracks are still loading…": "Las pistas de audio aún se están cargando...",
   "UNMUTE": "DESMUTAR",
-  "MUTE": "SILENCIO"
+  "MUTE": "SILENCIO",
+  "The stream is not ready yet. Wait a second and try again.": "La transmisión aún no está lista. Espere un segundo y vuelva a intentarlo.",
+  "Could not open an external player. Install Kodi, VLC or another video player.": "No se pudo abrir un reproductor externo. Instale Kodi, VLC u otro reproductor de video.",
+  "EXTERNAL": "EXTERNO",
+  "EXTERNAL PLAYER": "JUGADOR EXTERNO",
+  "Open the stream in Kodi, VLC or another player": "Abre la transmisión en Kodi, VLC u otro reproductor.",
+  "Other player (system chooser)": "Otro jugador (selector de sistema)",
+  "If your player is not listed above": "Si su reproductor no aparece en la lista anterior",
+  "Open": "Abierto"
  },
  "de": {
   "FILM INFORMATION": "FILMINFORMATIONEN",
@@ -977,7 +1001,15 @@
   "Muted": "Stummgeschaltet",
   "Audio tracks are still loading…": "Audiotitel werden noch geladen…",
   "UNMUTE": "Stummschaltung aufheben",
-  "MUTE": "STUMM"
+  "MUTE": "STUMM",
+  "The stream is not ready yet. Wait a second and try again.": "Der Stream ist noch nicht fertig. Warten Sie eine Sekunde und versuchen Sie es erneut.",
+  "Could not open an external player. Install Kodi, VLC or another video player.": "Ein externer Player konnte nicht geöffnet werden. Installieren Sie Kodi, VLC oder einen anderen Videoplayer.",
+  "EXTERNAL": "EXTERNE",
+  "EXTERNAL PLAYER": "EXTERNER SPIELER",
+  "Open the stream in Kodi, VLC or another player": "Öffnen Sie den Stream in Kodi, VLC oder einem anderen Player",
+  "Other player (system chooser)": "Anderer Spieler (Systemauswahl)",
+  "If your player is not listed above": "Wenn Ihr Player oben nicht aufgeführt ist",
+  "Open": "Offen"
  },
  "pt": {
   "FILM INFORMATION": "INFORMAÇÕES DO FILME",
@@ -1222,7 +1254,15 @@
   "Muted": "Silenciado",
   "Audio tracks are still loading…": "As faixas de áudio ainda estão carregando…",
   "UNMUTE": "ATIVAR",
-  "MUTE": "MUDO"
+  "MUTE": "MUDO",
+  "The stream is not ready yet. Wait a second and try again.": "O stream ainda não está pronto. Espere um segundo e tente novamente.",
+  "Could not open an external player. Install Kodi, VLC or another video player.": "Não foi possível abrir um player externo. Instale Kodi, VLC ou outro reprodutor de vídeo.",
+  "EXTERNAL": "EXTERNO",
+  "EXTERNAL PLAYER": "JOGADOR EXTERNO",
+  "Open the stream in Kodi, VLC or another player": "Abra o stream no Kodi, VLC ou outro player",
+  "Other player (system chooser)": "Outro jogador (seletor de sistema)",
+  "If your player is not listed above": "Se o seu player não estiver listado acima",
+  "Open": "Abrir"
  },
  "pt-BR": {
   "FILM INFORMATION": "INFORMAÇÕES DO FILME",
@@ -1467,7 +1507,15 @@
   "Muted": "Silenciado",
   "Audio tracks are still loading…": "As faixas de áudio ainda estão carregando…",
   "UNMUTE": "ATIVAR",
-  "MUTE": "MUDO"
+  "MUTE": "MUDO",
+  "The stream is not ready yet. Wait a second and try again.": "O stream ainda não está pronto. Espere um segundo e tente novamente.",
+  "Could not open an external player. Install Kodi, VLC or another video player.": "Não foi possível abrir um player externo. Instale Kodi, VLC ou outro reprodutor de vídeo.",
+  "EXTERNAL": "EXTERNO",
+  "EXTERNAL PLAYER": "JOGADOR EXTERNO",
+  "Open the stream in Kodi, VLC or another player": "Abra o stream no Kodi, VLC ou outro player",
+  "Other player (system chooser)": "Outro jogador (seletor de sistema)",
+  "If your player is not listed above": "Se o seu player não estiver listado acima",
+  "Open": "Abrir"
  },
  "tr": {
   "FILM INFORMATION": "FİLM BİLGİLERİ",
@@ -1712,7 +1760,15 @@
   "Muted": "Sessize alındı",
   "Audio tracks are still loading…": "Ses parçaları hâlâ yükleniyor…",
   "UNMUTE": "SESİNİ AÇ",
-  "MUTE": "SESSİZ"
+  "MUTE": "SESSİZ",
+  "The stream is not ready yet. Wait a second and try again.": "Yayın henüz hazır değil. Bir saniye bekleyip tekrar deneyin.",
+  "Could not open an external player. Install Kodi, VLC or another video player.": "Harici bir oynatıcı açılamadı. Kodi, VLC veya başka bir video oynatıcıyı yükleyin.",
+  "EXTERNAL": "DIŞ",
+  "EXTERNAL PLAYER": "HARİCİ OYUNCU",
+  "Open the stream in Kodi, VLC or another player": "Akışı Kodi, VLC veya başka bir oynatıcıda açın",
+  "Other player (system chooser)": "Diğer oynatıcı (sistem seçici)",
+  "If your player is not listed above": "Oynatıcınız yukarıda listelenmiyorsa",
+  "Open": "Açık"
  },
  "el": {
   "FILM INFORMATION": "ΠΛΗΡΟΦΟΡΙΕΣ ΤΑΙΝΙΑΣ",
@@ -1957,7 +2013,15 @@
   "Muted": "Σίγαση",
   "Audio tracks are still loading…": "Τα ηχητικά κομμάτια φορτώνονται ακόμα…",
   "UNMUTE": "UNMUTE",
-  "MUTE": "MUTE"
+  "MUTE": "MUTE",
+  "The stream is not ready yet. Wait a second and try again.": "Η ροή δεν είναι ακόμα έτοιμη. Περιμένετε ένα δευτερόλεπτο και δοκιμάστε ξανά.",
+  "Could not open an external player. Install Kodi, VLC or another video player.": "Δεν ήταν δυνατό το άνοιγμα μιας εξωτερικής συσκευής αναπαραγωγής. Εγκαταστήστε το Kodi, VLC ή άλλο πρόγραμμα αναπαραγωγής βίντεο.",
+  "EXTERNAL": "ΕΞΩΤΕΡΙΚΟ",
+  "EXTERNAL PLAYER": "ΕΞΩΤΕΡΙΚΟΣ ΠΑΙΚΤΗΣ",
+  "Open the stream in Kodi, VLC or another player": "Ανοίξτε τη ροή σε Kodi, VLC ή άλλο πρόγραμμα αναπαραγωγής",
+  "Other player (system chooser)": "Άλλος παίκτης (επιλογέας συστήματος)",
+  "If your player is not listed above": "Εάν η συσκευή αναπαραγωγής σας δεν αναφέρεται παραπάνω",
+  "Open": "Ανοίξτε"
  },
  "ro": {
   "FILM INFORMATION": "INFORMAȚII FILM",
@@ -2202,7 +2266,15 @@
   "Muted": "Dezactivat",
   "Audio tracks are still loading…": "Piesele audio încă se încarcă...",
   "UNMUTE": "ACTIVAȚI MUTA",
-  "MUTE": "MUTE"
+  "MUTE": "MUTE",
+  "The stream is not ready yet. Wait a second and try again.": "Fluxul nu este încă gata. Așteptați o secundă și încercați din nou.",
+  "Could not open an external player. Install Kodi, VLC or another video player.": "Nu s-a putut deschide un player extern. Instalați Kodi, VLC sau alt player video.",
+  "EXTERNAL": "EXTERN",
+  "EXTERNAL PLAYER": "JUCĂTOR EXTERN",
+  "Open the stream in Kodi, VLC or another player": "Deschideți fluxul în Kodi, VLC sau alt player",
+  "Other player (system chooser)": "Alt jucător (selector de sistem)",
+  "If your player is not listed above": "Dacă jucătorul dvs. nu este listat mai sus",
+  "Open": "Deschide"
  },
  "ru": {
   "FILM INFORMATION": "ИНФОРМАЦИЯ О ФИЛЬМЕ",
@@ -2447,7 +2519,15 @@
   "Muted": "Без звука",
   "Audio tracks are still loading…": "Аудиодорожки все еще загружаются…",
   "UNMUTE": "ВКЛЮЧИТЬ МИКТОР",
-  "MUTE": "ОТКЛЮЧИТЬ"
+  "MUTE": "ОТКЛЮЧИТЬ",
+  "The stream is not ready yet. Wait a second and try again.": "Поток еще не готов. Подождите секунду и повторите попытку.",
+  "Could not open an external player. Install Kodi, VLC or another video player.": "Не удалось открыть внешний проигрыватель. Установите Kodi, VLC или другой видеоплеер.",
+  "EXTERNAL": "ВНЕШНИЙ",
+  "EXTERNAL PLAYER": "ВНЕШНИЙ ИГРОК",
+  "Open the stream in Kodi, VLC or another player": "Откройте поток в Kodi, VLC или другом плеере.",
+  "Other player (system chooser)": "Другой игрок (выбор системы)",
+  "If your player is not listed above": "Если вашего плеера нет в списке выше",
+  "Open": "Открыть"
  },
  "pl": {
   "FILM INFORMATION": "INFORMACJE O FILMIE",
@@ -2692,7 +2772,15 @@
   "Muted": "Wyciszony",
   "Audio tracks are still loading…": "Ścieżki audio wciąż się ładują…",
   "UNMUTE": "WYŁĄCZ WYCISZ",
-  "MUTE": "WYCISZ"
+  "MUTE": "WYCISZ",
+  "The stream is not ready yet. Wait a second and try again.": "Strumień nie jest jeszcze gotowy. Poczekaj chwilę i spróbuj ponownie.",
+  "Could not open an external player. Install Kodi, VLC or another video player.": "Nie można otworzyć odtwarzacza zewnętrznego. Zainstaluj Kodi, VLC lub inny odtwarzacz wideo.",
+  "EXTERNAL": "ZEWNĘTRZNE",
+  "EXTERNAL PLAYER": "GRACZ ZEWNĘTRZNY",
+  "Open the stream in Kodi, VLC or another player": "Otwórz strumień w Kodi, VLC lub innym odtwarzaczu",
+  "Other player (system chooser)": "Inny gracz (wybór systemu)",
+  "If your player is not listed above": "Jeśli Twojego odtwarzacza nie ma na powyższej liście",
+  "Open": "Otwórz"
  },
  "nl": {
   "FILM INFORMATION": "FILMINFORMATIE",
@@ -2937,7 +3025,15 @@
   "Muted": "Gedempt",
   "Audio tracks are still loading…": "Audiotracks worden nog steeds geladen...",
   "UNMUTE": "DEMPEN OPHEFFEN",
-  "MUTE": "DEMPEN"
+  "MUTE": "DEMPEN",
+  "The stream is not ready yet. Wait a second and try again.": "De stroom is nog niet klaar. Wacht even en probeer het opnieuw.",
+  "Could not open an external player. Install Kodi, VLC or another video player.": "Kan een externe speler niet openen. Installeer Kodi, VLC of een andere videospeler.",
+  "EXTERNAL": "EXTERN",
+  "EXTERNAL PLAYER": "EXTERNE SPELER",
+  "Open the stream in Kodi, VLC or another player": "Open de stream in Kodi, VLC of een andere speler",
+  "Other player (system chooser)": "Andere speler (systeemkiezer)",
+  "If your player is not listed above": "Als uw speler hierboven niet wordt vermeld",
+  "Open": "Openen"
  },
  "cs": {
   "FILM INFORMATION": "INFORMACE O FILMU",
@@ -3182,7 +3278,15 @@
   "Muted": "Ztlumeno",
   "Audio tracks are still loading…": "Zvukové stopy se stále načítají…",
   "UNMUTE": "UNMUTE",
-  "MUTE": "MUTE"
+  "MUTE": "MUTE",
+  "The stream is not ready yet. Wait a second and try again.": "Stream ještě není připraven. Počkejte chvíli a zkuste to znovu.",
+  "Could not open an external player. Install Kodi, VLC or another video player.": "Nelze otevřít externí přehrávač. Nainstalujte Kodi, VLC nebo jiný přehrávač videa.",
+  "EXTERNAL": "EXTERNÍ",
+  "EXTERNAL PLAYER": "EXTERNÍ HRÁČ",
+  "Open the stream in Kodi, VLC or another player": "Otevřete stream v Kodi, VLC nebo jiném přehrávači",
+  "Other player (system chooser)": "Jiný hráč (výběr systému)",
+  "If your player is not listed above": "Pokud váš přehrávač není uveden výše",
+  "Open": "Otevřít"
  },
  "hu": {
   "FILM INFORMATION": "FILM INFORMÁCIÓK",
@@ -3427,7 +3531,15 @@
   "Muted": "Elnémítva",
   "Audio tracks are still loading…": "A hangsávok betöltése még folyamatban van…",
   "UNMUTE": "UNMUTE",
-  "MUTE": "MUTE"
+  "MUTE": "MUTE",
+  "The stream is not ready yet. Wait a second and try again.": "A stream még nincs kész. Várjon egy pillanatot, és próbálja újra.",
+  "Could not open an external player. Install Kodi, VLC or another video player.": "Nem sikerült megnyitni a külső lejátszót. Telepítse a Kodi-t, a VLC-t vagy egy másik videólejátszót.",
+  "EXTERNAL": "KÜLSŐ",
+  "EXTERNAL PLAYER": "KÜLSŐ JÁTÉKOS",
+  "Open the stream in Kodi, VLC or another player": "Nyissa meg az adatfolyamot Kodiban, VLC-ben vagy más lejátszóban",
+  "Other player (system chooser)": "Másik játékos (rendszerválasztó)",
+  "If your player is not listed above": "Ha a lejátszója nem szerepel a fenti listában",
+  "Open": "Nyissa meg"
  },
  "sv": {
   "FILM INFORMATION": "FILMINFORMATION",
@@ -3672,7 +3784,15 @@
   "Muted": "Dämpad",
   "Audio tracks are still loading…": "Ljudspår laddas fortfarande...",
   "UNMUTE": "SLÅ PÅ",
-  "MUTE": "TYST"
+  "MUTE": "TYST",
+  "The stream is not ready yet. Wait a second and try again.": "Streamen är inte klar än. Vänta en sekund och försök igen.",
+  "Could not open an external player. Install Kodi, VLC or another video player.": "Det gick inte att öppna en extern spelare. Installera Kodi, VLC eller annan videospelare.",
+  "EXTERNAL": "EXTERN",
+  "EXTERNAL PLAYER": "EXTERN SPELARE",
+  "Open the stream in Kodi, VLC or another player": "Öppna streamen i Kodi, VLC eller en annan spelare",
+  "Other player (system chooser)": "Annan spelare (systemväljare)",
+  "If your player is not listed above": "Om din spelare inte är listad ovan",
+  "Open": "Öppna"
  },
  "da": {
   "FILM INFORMATION": "FILMINFORMATION",
@@ -3917,7 +4037,15 @@
   "Muted": "Slået fra",
   "Audio tracks are still loading…": "Lydspor indlæses stadig...",
   "UNMUTE": "SLÅ TIL",
-  "MUTE": "MUTE"
+  "MUTE": "MUTE",
+  "The stream is not ready yet. Wait a second and try again.": "Streamen er ikke klar endnu. Vent et øjeblik og prøv igen.",
+  "Could not open an external player. Install Kodi, VLC or another video player.": "Kunne ikke åbne en ekstern afspiller. Installer Kodi, VLC eller en anden videoafspiller.",
+  "EXTERNAL": "EKSTERN",
+  "EXTERNAL PLAYER": "EKSTERN SPILLER",
+  "Open the stream in Kodi, VLC or another player": "Åbn streamen i Kodi, VLC eller en anden afspiller",
+  "Other player (system chooser)": "Anden spiller (systemvælger)",
+  "If your player is not listed above": "Hvis din spiller ikke er angivet ovenfor",
+  "Open": "Åbn"
  },
  "no": {
   "FILM INFORMATION": "FILMINFORMASJON",
@@ -4162,7 +4290,15 @@
   "Muted": "Dempet",
   "Audio tracks are still loading…": "Lydspor lastes fortsatt inn...",
   "UNMUTE": "SLÅ på lyden",
-  "MUTE": "MUTE"
+  "MUTE": "MUTE",
+  "The stream is not ready yet. Wait a second and try again.": "Strømmen er ikke klar ennå. Vent et sekund og prøv igjen.",
+  "Could not open an external player. Install Kodi, VLC or another video player.": "Kunne ikke åpne en ekstern spiller. Installer Kodi, VLC eller en annen videospiller.",
+  "EXTERNAL": "EKSTERN",
+  "EXTERNAL PLAYER": "EKSTERN SPILLER",
+  "Open the stream in Kodi, VLC or another player": "Åpne strømmen i Kodi, VLC eller en annen spiller",
+  "Other player (system chooser)": "Annen spiller (systemvelger)",
+  "If your player is not listed above": "Hvis spilleren din ikke er oppført ovenfor",
+  "Open": "Åpne"
  },
  "fi": {
   "FILM INFORMATION": "ELOKUVIEN TIEDOT",
@@ -4407,7 +4543,15 @@
   "Muted": "Mykistetty",
   "Audio tracks are still loading…": "Ääniraitoja ladataan edelleen…",
   "UNMUTE": "MYKISTYS",
-  "MUTE": "MYKISTÄ"
+  "MUTE": "MYKISTÄ",
+  "The stream is not ready yet. Wait a second and try again.": "Streami ei ole vielä valmis. Odota hetki ja yritä uudelleen.",
+  "Could not open an external player. Install Kodi, VLC or another video player.": "Ulkoista soitinta ei voitu avata. Asenna Kodi, VLC tai muu videosoitin.",
+  "EXTERNAL": "ULKOINEN",
+  "EXTERNAL PLAYER": "ULKOINEN PELAAJA",
+  "Open the stream in Kodi, VLC or another player": "Avaa suoratoisto Kodissa, VLC:ssä tai toisessa soittimessa",
+  "Other player (system chooser)": "Toinen pelaaja (järjestelmän valitsin)",
+  "If your player is not listed above": "Jos soitintasi ei ole luettelossa yllä",
+  "Open": "Avaa"
  },
  "uk": {
   "FILM INFORMATION": "ІНФОРМАЦІЯ ПРО ФІЛЬМ",
@@ -4652,7 +4796,15 @@
   "Muted": "Вимкнено",
   "Audio tracks are still loading…": "Аудіодоріжки ще завантажуються…",
   "UNMUTE": "УВІМКНУТИ ЗВУК",
-  "MUTE": "ВИМКН"
+  "MUTE": "ВИМКН",
+  "The stream is not ready yet. Wait a second and try again.": "Стрім ще не готовий. Зачекайте секунду та повторіть спробу.",
+  "Could not open an external player. Install Kodi, VLC or another video player.": "Не вдалося відкрити зовнішній програвач. Встановіть Kodi, VLC або інший відеоплеєр.",
+  "EXTERNAL": "ЗОВНІШНІЙ",
+  "EXTERNAL PLAYER": "ЗОВНІШНІЙ ПЛЕЄР",
+  "Open the stream in Kodi, VLC or another player": "Відкрийте потік у Kodi, VLC або іншому програвачі",
+  "Other player (system chooser)": "Інший гравець (вибір системи)",
+  "If your player is not listed above": "Якщо вашого гравця немає в списку вище",
+  "Open": "відкритий"
  },
  "sr": {
   "FILM INFORMATION": "ИНФОРМАЦИЈЕ О ФИЛМУ",
@@ -4897,7 +5049,15 @@
   "Muted": "Искључен звук",
   "Audio tracks are still loading…": "Аудио записи се и даље учитавају…",
   "UNMUTE": "УНМУТЕ",
-  "MUTE": "МУТЕ"
+  "MUTE": "МУТЕ",
+  "The stream is not ready yet. Wait a second and try again.": "The stream is not ready yet. Wait a second and try again.",
+  "Could not open an external player. Install Kodi, VLC or another video player.": "Could not open an external player. Install Kodi, VLC or another video player.",
+  "EXTERNAL": "ЕКСТЕРНАЛ",
+  "EXTERNAL PLAYER": "ЕКСТЕРНАЛ ПЛАИЕР",
+  "Open the stream in Kodi, VLC or another player": "Open the stream in Kodi, VLC or another player",
+  "Other player (system chooser)": "Other player (system chooser)",
+  "If your player is not listed above": "If your player is not listed above",
+  "Open": "Отвори"
  },
  "hr": {
   "FILM INFORMATION": "PODACI O FILMU",
@@ -5142,7 +5302,15 @@
   "Muted": "Isključeno",
   "Audio tracks are still loading…": "Audio zapisi se još učitavaju...",
   "UNMUTE": "UKLJUČI ZVUČAJ",
-  "MUTE": "MUTE"
+  "MUTE": "MUTE",
+  "The stream is not ready yet. Wait a second and try again.": "Stream još nije spreman. Pričekajte sekundu i pokušajte ponovno.",
+  "Could not open an external player. Install Kodi, VLC or another video player.": "Nije moguće otvoriti vanjski player. Instalirajte Kodi, VLC ili neki drugi video player.",
+  "EXTERNAL": "VANJSKI",
+  "EXTERNAL PLAYER": "VANJSKI IGRAČ",
+  "Open the stream in Kodi, VLC or another player": "Otvorite stream u Kodiju, VLC-u ili drugom playeru",
+  "Other player (system chooser)": "Drugi igrač (birač sustava)",
+  "If your player is not listed above": "Ako vaš igrač nije naveden gore",
+  "Open": "Otvoreno"
  },
  "sl": {
   "FILM INFORMATION": "INFORMACIJE O FILMU",
@@ -5387,7 +5555,15 @@
   "Muted": "Utišan",
   "Audio tracks are still loading…": "Zvočni posnetki se še nalagajo ...",
   "UNMUTE": "VKLJUČI ZVIR",
-  "MUTE": "MUTE"
+  "MUTE": "MUTE",
+  "The stream is not ready yet. Wait a second and try again.": "Tok še ni pripravljen. Počakajte sekundo in poskusite znova.",
+  "Could not open an external player. Install Kodi, VLC or another video player.": "Zunanjega predvajalnika ni bilo mogoče odpreti. Install Kodi, VLC or another video player.",
+  "EXTERNAL": "ZUNANJE",
+  "EXTERNAL PLAYER": "ZUNANJI PREDVAJALNIK",
+  "Open the stream in Kodi, VLC or another player": "Odprite tok v Kodi, VLC ali drugem predvajalniku",
+  "Other player (system chooser)": "Other player (system chooser)",
+  "If your player is not listed above": "If your player is not listed above",
+  "Open": "Odpri"
  },
  "sk": {
   "FILM INFORMATION": "INFORMÁCIE O FILME",
@@ -5632,7 +5808,15 @@
   "Muted": "Stlmené",
   "Audio tracks are still loading…": "Zvukové stopy sa stále načítavajú…",
   "UNMUTE": "UNMUTE",
-  "MUTE": "MUTE"
+  "MUTE": "MUTE",
+  "The stream is not ready yet. Wait a second and try again.": "Stream ešte nie je pripravený. Počkajte chvíľu a skúste to znova.",
+  "Could not open an external player. Install Kodi, VLC or another video player.": "Nepodarilo sa otvoriť externý prehrávač. Nainštalujte Kodi, VLC alebo iný prehrávač videa.",
+  "EXTERNAL": "EXTERNAL",
+  "EXTERNAL PLAYER": "EXTERNÝ HRÁČ",
+  "Open the stream in Kodi, VLC or another player": "Otvorte stream v Kodi, VLC alebo inom prehrávači",
+  "Other player (system chooser)": "Iný hráč (výber systému)",
+  "If your player is not listed above": "Ak váš prehrávač nie je uvedený vyššie",
+  "Open": "Otvorte"
  },
  "he": {
   "FILM INFORMATION": "מידע על הסרט",
@@ -5877,7 +6061,15 @@
   "Muted": "מושתק",
   "Audio tracks are still loading…": "רצועות האודיו עדיין נטענות...",
   "UNMUTE": "בטל השתקה",
-  "MUTE": "השתק"
+  "MUTE": "השתק",
+  "The stream is not ready yet. Wait a second and try again.": "הזרם עדיין לא מוכן. המתן שנייה ונסה שוב.",
+  "Could not open an external player. Install Kodi, VLC or another video player.": "לא ניתן היה לפתוח נגן חיצוני. התקן את Kodi, VLC או נגן וידאו אחר.",
+  "EXTERNAL": "חיצוני",
+  "EXTERNAL PLAYER": "שחקן חיצוני",
+  "Open the stream in Kodi, VLC or another player": "פתח את הזרם בקודי, VLC או נגן אחר",
+  "Other player (system chooser)": "שחקן אחר (בוחר מערכת)",
+  "If your player is not listed above": "אם השחקן שלך לא מופיע למעלה",
+  "Open": "פתוח"
  },
  "ar": {
   "FILM INFORMATION": "معلومات الفيلم",
@@ -6122,7 +6314,15 @@
   "Muted": "كتم الصوت",
   "Audio tracks are still loading…": "لا يزال يتم تحميل المسارات الصوتية...",
   "UNMUTE": "إلغاء التجاهل",
-  "MUTE": "كتم الصوت"
+  "MUTE": "كتم الصوت",
+  "The stream is not ready yet. Wait a second and try again.": "الدفق ليس جاهزا بعد. انتظر ثانية وحاول مرة أخرى.",
+  "Could not open an external player. Install Kodi, VLC or another video player.": "لا يمكن فتح لاعب خارجي. قم بتثبيت Kodi أو VLC أو مشغل فيديو آخر.",
+  "EXTERNAL": "خارجي",
+  "EXTERNAL PLAYER": "لاعب خارجي",
+  "Open the stream in Kodi, VLC or another player": "افتح الدفق في Kodi أو VLC أو مشغل آخر",
+  "Other player (system chooser)": "لاعب آخر (منتقي النظام)",
+  "If your player is not listed above": "إذا لم يكن اللاعب الخاص بك مدرجًا أعلاه",
+  "Open": "مفتوح"
  },
  "hi": {
   "FILM INFORMATION": "फ़िल्म जानकारी",
@@ -6367,7 +6567,15 @@
   "Muted": "मौन",
   "Audio tracks are still loading…": "ऑडियो ट्रैक अभी भी लोड हो रहे हैं...",
   "UNMUTE": "अनम्यूट करें",
-  "MUTE": "म्यूट करें"
+  "MUTE": "म्यूट करें",
+  "The stream is not ready yet. Wait a second and try again.": "स्ट्रीम अभी तैयार नहीं है. एक सेकंड रुकें और पुनः प्रयास करें।",
+  "Could not open an external player. Install Kodi, VLC or another video player.": "कोई बाहरी प्लेयर नहीं खुल सका. कोडी, वीएलसी या कोई अन्य वीडियो प्लेयर स्थापित करें।",
+  "EXTERNAL": "बाहरी",
+  "EXTERNAL PLAYER": "बाहरी खिलाड़ी",
+  "Open the stream in Kodi, VLC or another player": "कोडी, वीएलसी या किसी अन्य प्लेयर में स्ट्रीम खोलें",
+  "Other player (system chooser)": "अन्य खिलाड़ी (सिस्टम चयनकर्ता)",
+  "If your player is not listed above": "यदि आपका खिलाड़ी ऊपर सूचीबद्ध नहीं है",
+  "Open": "खुला"
  },
  "zh-CN": {
   "FILM INFORMATION": "影片信息",
@@ -6612,7 +6820,15 @@
   "Muted": "静音",
   "Audio tracks are still loading…": "音轨仍在加载中...",
   "UNMUTE": "取消静音",
-  "MUTE": "静音"
+  "MUTE": "静音",
+  "The stream is not ready yet. Wait a second and try again.": "流还没有准备好。稍等一下，然后重试。",
+  "Could not open an external player. Install Kodi, VLC or another video player.": "无法打开外部播放器。安装 Kodi、VLC 或其他视频播放器。",
+  "EXTERNAL": "外部",
+  "EXTERNAL PLAYER": "外部玩家",
+  "Open the stream in Kodi, VLC or another player": "在 Kodi、VLC 或其他播放器中打开流",
+  "Other player (system chooser)": "其他玩家（系统选择器）",
+  "If your player is not listed above": "如果您的玩家未在上面列出",
+  "Open": "打开"
  },
  "ko": {
   "FILM INFORMATION": "영화 정보",
@@ -6857,7 +7073,15 @@
   "Muted": "음소거됨",
   "Audio tracks are still loading…": "오디오 트랙이 아직 로드 중입니다...",
   "UNMUTE": "음소거 해제",
-  "MUTE": "음소거"
+  "MUTE": "음소거",
+  "The stream is not ready yet. Wait a second and try again.": "스트림이 아직 준비되지 않았습니다. 잠시 기다렸다가 다시 시도해 보세요.",
+  "Could not open an external player. Install Kodi, VLC or another video player.": "외부 플레이어를 열 수 없습니다. Kodi, VLC 또는 다른 비디오 플레이어를 설치하십시오.",
+  "EXTERNAL": "외부",
+  "EXTERNAL PLAYER": "외부 플레이어",
+  "Open the stream in Kodi, VLC or another player": "Kodi, VLC 또는 다른 플레이어에서 스트림을 엽니다.",
+  "Other player (system chooser)": "다른 플레이어(시스템 선택기)",
+  "If your player is not listed above": "귀하의 플레이어가 위에 나열되지 않은 경우",
+  "Open": "열기"
  },
  "ja": {
   "FILM INFORMATION": "映画情報",
@@ -7102,7 +7326,15 @@
   "Muted": "ミュート",
   "Audio tracks are still loading…": "オーディオトラックはまだロード中です…",
   "UNMUTE": "ミュートを解除する",
-  "MUTE": "ミュート"
+  "MUTE": "ミュート",
+  "The stream is not ready yet. Wait a second and try again.": "ストリームはまだ準備ができていません。しばらく待ってからもう一度試してください。",
+  "Could not open an external player. Install Kodi, VLC or another video player.": "外部プレーヤーを開けませんでした。 Kodi、VLC、または別のビデオプレーヤーをインストールします。",
+  "EXTERNAL": "外部",
+  "EXTERNAL PLAYER": "外部プレーヤー",
+  "Open the stream in Kodi, VLC or another player": "Kodi、VLC、または別のプレーヤーでストリームを開きます",
+  "Other player (system chooser)": "他のプレイヤー (システム選択者)",
+  "If your player is not listed above": "お使いのプレーヤーが上にリストされていない場合",
+  "Open": "開く"
  },
  "zh-TW": {
   "FILM INFORMATION": "影片訊息",
@@ -7347,7 +7579,15 @@
   "Muted": "靜音",
   "Audio tracks are still loading…": "音軌仍在載入中...",
   "UNMUTE": "取消靜音",
-  "MUTE": "靜音"
+  "MUTE": "靜音",
+  "The stream is not ready yet. Wait a second and try again.": "流還沒準備好。稍等一下，然後重試。",
+  "Could not open an external player. Install Kodi, VLC or another video player.": "無法開啟外部播放器。安裝 Kodi、VLC 或其他視訊播放器。",
+  "EXTERNAL": "外部",
+  "EXTERNAL PLAYER": "外部玩家",
+  "Open the stream in Kodi, VLC or another player": "在 Kodi、VLC 或其他播放器中開啟串流",
+  "Other player (system chooser)": "其他玩家（系統選擇器）",
+  "If your player is not listed above": "如果您的玩家未在上面列出",
+  "Open": "打開"
  },
  "id": {
   "FILM INFORMATION": "INFORMASI FILM",
@@ -7592,7 +7832,15 @@
   "Muted": "Dibungkam",
   "Audio tracks are still loading…": "Trek audio masih dimuat…",
   "UNMUTE": "SUARAKAN",
-  "MUTE": "BISU"
+  "MUTE": "BISU",
+  "The stream is not ready yet. Wait a second and try again.": "Streamingnya belum siap. Tunggu sebentar dan coba lagi.",
+  "Could not open an external player. Install Kodi, VLC or another video player.": "Tidak dapat membuka pemutar eksternal. Instal Kodi, VLC atau pemutar video lainnya.",
+  "EXTERNAL": "EKSTERNAL",
+  "EXTERNAL PLAYER": "PEMAIN EKSTERNAL",
+  "Open the stream in Kodi, VLC or another player": "Buka streaming di Kodi, VLC atau pemutar lain",
+  "Other player (system chooser)": "Pemain lain (pemilih sistem)",
+  "If your player is not listed above": "Jika pemain Anda tidak tercantum di atas",
+  "Open": "Buka"
  },
  "ms": {
   "FILM INFORMATION": "MAKLUMAT FILEM",
@@ -7837,7 +8085,15 @@
   "Muted": "Disenyapkan",
   "Audio tracks are still loading…": "Runut audio masih dimuatkan…",
   "UNMUTE": "Nyahredam",
-  "MUTE": "BISU"
+  "MUTE": "BISU",
+  "The stream is not ready yet. Wait a second and try again.": "Strim belum siap lagi. Tunggu sebentar dan cuba lagi.",
+  "Could not open an external player. Install Kodi, VLC or another video player.": "Tidak dapat membuka pemain luaran. Pasang Kodi, VLC atau pemain video lain.",
+  "EXTERNAL": "LUARAN",
+  "EXTERNAL PLAYER": "PEMAIN LUARAN",
+  "Open the stream in Kodi, VLC or another player": "Buka strim dalam Kodi, VLC atau pemain lain",
+  "Other player (system chooser)": "Pemain lain (pemilih sistem)",
+  "If your player is not listed above": "Jika pemain anda tidak disenaraikan di atas",
+  "Open": "Buka"
  },
  "fa": {
   "FILM INFORMATION": "اطلاعات فیلم",
@@ -8082,7 +8338,15 @@
   "Muted": "بی صدا شد",
   "Audio tracks are still loading…": "آهنگ‌های صوتی همچنان در حال بارگیری هستند…",
   "UNMUTE": "UNMUTE",
-  "MUTE": "MUTE"
+  "MUTE": "MUTE",
+  "The stream is not ready yet. Wait a second and try again.": "جریان هنوز آماده نیست. یک ثانیه صبر کنید و دوباره امتحان کنید.",
+  "Could not open an external player. Install Kodi, VLC or another video player.": "پخش کننده خارجی باز نشد. Kodi، VLC یا پخش کننده ویدیوی دیگری را نصب کنید.",
+  "EXTERNAL": "خارجی",
+  "EXTERNAL PLAYER": "بازیکن خارجی",
+  "Open the stream in Kodi, VLC or another player": "جریان را در Kodi، VLC یا پخش کننده دیگری باز کنید",
+  "Other player (system chooser)": "پخش کننده دیگر (انتخاب کننده سیستم)",
+  "If your player is not listed above": "اگر بازیکن شما در لیست بالا نیست",
+  "Open": "باز کنید"
  },
  "vi": {
   "FILM INFORMATION": "THÔNG TIN PHIM",
@@ -8327,7 +8591,15 @@
   "Muted": "Đã tắt tiếng",
   "Audio tracks are still loading…": "Các bản âm thanh vẫn đang tải…",
   "UNMUTE": "BẬT TẮT",
-  "MUTE": "TẮT TIẾNG"
+  "MUTE": "TẮT TIẾNG",
+  "The stream is not ready yet. Wait a second and try again.": "Luồng này vẫn chưa sẵn sàng. Đợi một giây và thử lại.",
+  "Could not open an external player. Install Kodi, VLC or another video player.": "Không thể mở trình phát bên ngoài. Cài đặt Kodi, VLC hoặc trình phát video khác.",
+  "EXTERNAL": "BÊN NGOÀI",
+  "EXTERNAL PLAYER": "NGƯỜI CHƠI NGOÀI",
+  "Open the stream in Kodi, VLC or another player": "Mở luồng trong Kodi, VLC hoặc trình phát khác",
+  "Other player (system chooser)": "Người chơi khác (người chọn hệ thống)",
+  "If your player is not listed above": "Nếu trình phát của bạn không được liệt kê ở trên",
+  "Open": "Mở"
  },
  "th": {
   "FILM INFORMATION": "ข้อมูลภาพยนตร์",
@@ -8572,6 +8844,14 @@
   "Muted": "ปิดเสียง",
   "Audio tracks are still loading…": "กำลังโหลดแทร็กเสียง...",
   "UNMUTE": "เปิดเสียง",
-  "MUTE": "ปิดเสียง"
+  "MUTE": "ปิดเสียง",
+  "The stream is not ready yet. Wait a second and try again.": "สตรีมยังไม่พร้อม รอสักครู่แล้วลองอีกครั้ง",
+  "Could not open an external player. Install Kodi, VLC or another video player.": "ไม่สามารถเปิดเครื่องเล่นภายนอกได้ ติดตั้ง Kodi, VLC หรือเครื่องเล่นวิดีโออื่น",
+  "EXTERNAL": "ภายนอก",
+  "EXTERNAL PLAYER": "ผู้เล่นภายนอก",
+  "Open the stream in Kodi, VLC or another player": "เปิดสตรีมใน Kodi, VLC หรือเครื่องเล่นอื่น",
+  "Other player (system chooser)": "ผู้เล่นอื่น (ตัวเลือกระบบ)",
+  "If your player is not listed above": "หากเครื่องเล่นของคุณไม่อยู่ในรายการข้างต้น",
+  "Open": "เปิด"
  }
 }

@@ -1,7 +1,9 @@
 package com.cinetrail.tv.ui
 
+import android.content.Intent
 import android.net.Uri
 import android.view.KeyEvent as AndroidKeyEvent
+import androidx.core.content.ContextCompat
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -84,6 +86,9 @@ import com.cinetrail.tv.data.TorrentPhase
 import com.cinetrail.tv.data.languageDisplayName
 import com.cinetrail.tv.data.resolveLanguageCode
 import com.cinetrail.tv.player.CineRenderersFactory
+import com.cinetrail.tv.player.ExternalPlaybackService
+import com.cinetrail.tv.util.ExternalPlayerApp
+import com.cinetrail.tv.util.ExternalPlayers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -99,6 +104,7 @@ private const val P_ACTION_SUBS = 6
 private const val P_ACTION_SPEED = 7
 private const val P_ACTION_BACK = 8
 private const val P_ACTION_MUTE = 9
+private const val P_ACTION_EXTERNAL = 10
 
 private const val SEEK_STEP_MS = 10_000L
 private const val VOLUME_STEP = 0.1f
@@ -113,6 +119,9 @@ private data class AudioTrackOption(
 )
 
 private val PLAYBACK_SPEEDS = listOf(0.75f, 1f, 1.25f, 1.5f, 2f)
+
+/** Stable id of the side-loaded addon subtitle track so it can be explicitly selected. */
+private const val SUBTITLE_TRACK_ID = "cinetrail-external-subtitle"
 
 @Composable
 fun StreamPlayerScreen(
@@ -205,8 +214,12 @@ fun StreamPlayerScreen(
     var muted by remember { mutableStateOf(false) }
     var muteRestoreVolume by remember { mutableFloatStateOf(1f) }
     var speed by remember { mutableFloatStateOf(1f) }
+    var externalPanelVisible by remember { mutableStateOf(false) }
+    var externalPlayers by remember { mutableStateOf<List<ExternalPlayerApp>>(emptyList()) }
+    var externalPanelIndex by remember { mutableIntStateOf(0) }
 
-    // Full Stremio-style control set: seek, play/pause, volume, mute, audio tracks, subtitles, speed.
+    // Full Stremio-style control set: seek, play/pause, volume, mute, audio tracks, subtitles,
+    // speed and opening the stream in an external player (Kodi, VLC, MX Player, ...).
     val availableActions: List<Int> = buildList {
         if (!request.isLive) add(P_ACTION_REWIND)
         add(P_ACTION_PLAY)
@@ -217,6 +230,7 @@ fun StreamPlayerScreen(
         add(P_ACTION_AUDIO)
         if (!request.isLive) add(P_ACTION_SUBS)
         if (!request.isLive) add(P_ACTION_SPEED)
+        add(P_ACTION_EXTERNAL)
         add(P_ACTION_BACK)
     }
     val selectedAudioShort: String? = audioOptions.firstOrNull { it.selected }?.shortLabel
@@ -343,9 +357,11 @@ fun StreamPlayerScreen(
             builder.setSubtitleConfigurations(
                 listOf(
                     MediaItem.SubtitleConfiguration.Builder(Uri.fromFile(sub.file))
+                        .setId(SUBTITLE_TRACK_ID)
                         .setMimeType(sub.mimeType)
                         .setLanguage(sub.languageCode)
                         .setLabel(sub.label)
+                        .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
                         .build()
                 )
             )
@@ -390,6 +406,33 @@ fun StreamPlayerScreen(
                     }
                 }
                 audioOptions = options
+                // Subtitles: explicitly select our side-loaded addon track. ExoPlayer's automatic
+                // text selection compares the track language with the system locale and otherwise
+                // leaves a e.g. Bulgarian subtitle track unselected (nothing visible on screen).
+                val textGroups = tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }
+                if (preparedSubtitle != null) {
+                    val target = textGroups.firstOrNull { g ->
+                        (0 until g.length).any { i -> g.getTrackFormat(i).id == SUBTITLE_TRACK_ID }
+                    }
+                    if (target != null) {
+                        val alreadySelected = (0 until target.length).any { target.isTrackSelected(it) }
+                        if (!alreadySelected) {
+                            exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
+                                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                                .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+                                .setOverrideForType(TrackSelectionOverride(target.mediaTrackGroup, 0))
+                                .setPreferredTextLanguage(preparedSubtitle?.languageCode)
+                                .setSelectUndeterminedTextLanguage(true)
+                                .build()
+                        }
+                    }
+                } else if (textGroups.any { g -> (0 until g.length).any { g.isTrackSelected(it) } }) {
+                    // No addon subtitle chosen: hide embedded text tracks instead of showing random ones.
+                    exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
+                        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                        .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+                        .build()
+                }
                 // Re-apply the chosen audio track after a silent reconnect / seek if the player
                 // fell back to the automatic selection.
                 if (!audioAuto) {
@@ -454,6 +497,8 @@ fun StreamPlayerScreen(
                     exo.pause()
                 }
                 Lifecycle.Event.ON_START -> {
+                    // Returning from an external player: clear the keep-alive notification.
+                    runCatching { context.stopService(Intent(context, ExternalPlaybackService::class.java)) }
                     if (resumeOnStart) {
                         exo.play()
                         resumeOnStart = false
@@ -481,8 +526,21 @@ fun StreamPlayerScreen(
         durationMs = 0L
     }
 
-    LaunchedEffect(overlayVisible, focusedAction, interactionTick, subtitlePanelVisible, audioPanelVisible, fatalError) {
-        if (overlayVisible && focusedAction == P_ACTION_NONE && !subtitlePanelVisible && !audioPanelVisible && fatalError == null) {
+    LaunchedEffect(preparedSubtitle?.file?.absolutePath) {
+        val params = exo.trackSelectionParameters.buildUpon()
+        if (preparedSubtitle == null) {
+            params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+        } else {
+            params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                .setPreferredTextLanguage(preparedSubtitle?.languageCode)
+                .setSelectUndeterminedTextLanguage(true)
+        }
+        exo.trackSelectionParameters = params.build()
+    }
+
+    LaunchedEffect(overlayVisible, focusedAction, interactionTick, subtitlePanelVisible, audioPanelVisible, externalPanelVisible, fatalError) {
+        if (overlayVisible && focusedAction == P_ACTION_NONE && !subtitlePanelVisible && !audioPanelVisible && !externalPanelVisible && fatalError == null) {
             delay(8000L)
             overlayVisible = false
         }
@@ -611,6 +669,49 @@ fun StreamPlayerScreen(
         if (index <= 0) selectAudio(null) else selectAudio(audioOptions.getOrNull(index - 1))
     }
 
+    fun openExternalPanel() {
+        if (effectiveUri == null) {
+            notice = s.t("Потокът още не е готов. Изчакай секунда и опитай отново.", "The stream is not ready yet. Wait a second and try again.")
+            showOverlay()
+            return
+        }
+        externalPlayers = ExternalPlayers.installedPlayers(context)
+        externalPanelIndex = 0
+        externalPanelVisible = true
+        audioPanelVisible = false
+        subtitlePanelVisible = false
+        focusedAction = P_ACTION_NONE
+    }
+
+    fun launchExternal(player: ExternalPlayerApp?) {
+        val url = effectiveUri
+        if (url == null) {
+            notice = s.t("Потокът още не е готов. Изчакай секунда и опитай отново.", "The stream is not ready yet. Wait a second and try again.")
+            showOverlay()
+            return
+        }
+        val mime = mimeFromFileName(torrentState.fileName ?: fileNameHint) ?: "video/*"
+        val started = ExternalPlayers.launch(context, player?.packageName, url, mime, request.title)
+        if (!started) {
+            notice = s.t(
+                "Неуспешно отваряне на външен плеър. Инсталирай Kodi, VLC или друг видео плейър.",
+                "Could not open an external player. Install Kodi, VLC or another video player."
+            )
+            showOverlay()
+            return
+        }
+        externalPanelVisible = false
+        // Keep the local torrent server alive while the external app is in front.
+        runCatching {
+            ContextCompat.startForegroundService(
+                context,
+                Intent(context, ExternalPlaybackService::class.java)
+                    .putExtra(ExternalPlaybackService.EXTRA_TITLE, request.title)
+            )
+        }
+        showOverlay()
+    }
+
     fun openSubtitlePanel() {
         if (request.isLive) {
             notice = s.t("Субтитрите не са налични за Live TV.", "Subtitles are not available for Live TV.")
@@ -677,6 +778,7 @@ fun StreamPlayerScreen(
             P_ACTION_AUDIO -> openAudioPanel()
             P_ACTION_SUBS -> openSubtitlePanel()
             P_ACTION_SPEED -> cycleSpeed()
+            P_ACTION_EXTERNAL -> openExternalPanel()
             P_ACTION_BACK -> onBack()
         }
     }
@@ -744,6 +846,25 @@ fun StreamPlayerScreen(
                 }
                 isCenter -> if (native.repeatCount == 0) applyAudioChoice(audioPanelIndex)
                 isBack -> audioPanelVisible = false
+                else -> Unit
+            }
+            return true
+        }
+
+        if (externalPanelVisible) {
+            if (!isDown) return true
+            val lastIndex = externalPlayers.size // last row = system chooser
+            when {
+                isUp || code == AndroidKeyEvent.KEYCODE_CHANNEL_UP || code == AndroidKeyEvent.KEYCODE_PAGE_UP -> {
+                    if (externalPanelIndex > 0) externalPanelIndex--
+                }
+                isDownKey || code == AndroidKeyEvent.KEYCODE_CHANNEL_DOWN || code == AndroidKeyEvent.KEYCODE_PAGE_DOWN -> {
+                    if (externalPanelIndex < lastIndex) externalPanelIndex++
+                }
+                isCenter -> if (native.repeatCount == 0) {
+                    launchExternal(externalPlayers.getOrNull(externalPanelIndex))
+                }
+                isBack -> externalPanelVisible = false
                 else -> Unit
             }
             return true
@@ -854,6 +975,19 @@ fun StreamPlayerScreen(
                     setShutterBackgroundColor(android.graphics.Color.BLACK)
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                     keepScreenOn = true
+                    // Large, high-contrast subtitles readable from the couch on any TV.
+                    subtitleView?.setStyle(
+                        androidx.media3.ui.CaptionStyleCompat(
+                            android.graphics.Color.WHITE,
+                            android.graphics.Color.BLACK,
+                            android.graphics.Color.TRANSPARENT,
+                            androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_OUTLINE,
+                            android.graphics.Color.BLACK,
+                            android.graphics.Typeface.DEFAULT_BOLD
+                        )
+                    )
+                    subtitleView?.setFractionalTextSize(0.06f)
+                    subtitleView?.setBottomPaddingFraction(0.08f)
                     player = exo
                 }
             },
@@ -1261,6 +1395,11 @@ fun StreamPlayerScreen(
                                 )
                             }
                             ActionButton(
+                                text = s.t("ВЪНШЕН", "EXTERNAL"),
+                                selected = focusedAction == P_ACTION_EXTERNAL,
+                                dense = true
+                            )
+                            ActionButton(
                                 text = s.t("НАЗАД", "BACK"),
                                 selected = focusedAction == P_ACTION_BACK,
                                 dense = true
@@ -1508,6 +1647,99 @@ fun StreamPlayerScreen(
                         items = listOf(
                             "▲ ▼" to s.t("Избор", "Select"),
                             "OK" to s.t("Приложи", "Apply"),
+                            "BACK" to s.t("Затвори", "Close")
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Color(0xFF050608))
+                            .padding(horizontal = side, vertical = if (compact) 9.dp else 12.dp)
+                    )
+                }
+            }
+        }
+
+        // External player chooser (Kodi, VLC, MX Player, ...).
+        AnimatedVisibility(
+            visible = externalPanelVisible,
+            enter = fadeIn(tween(140)),
+            exit = fadeOut(tween(160))
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xF207080C))
+            ) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = side, end = side, top = if (compact) 20.dp else 32.dp, bottom = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        BrandLockup(markSize = if (compact) 26.dp else 30.dp, textSize = if (compact) 16.sp else 18.sp, showLive = false)
+                        Spacer(Modifier.width(14.dp))
+                        Box(Modifier.width(1.dp).height(17.dp).background(Color.White.copy(alpha = 0.2f)))
+                        Spacer(Modifier.width(14.dp))
+                        Text(
+                            text = s.t("ВЪНШЕН ПЛЕЪР", "EXTERNAL PLAYER"),
+                            color = Palette.Gold,
+                            fontFamily = Onest,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = if (compact) 12.sp else 13.sp,
+                            letterSpacing = 1.7.sp
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            text = s.t("Отвори потока в Kodi, VLC или друг плеър", "Open the stream in Kodi, VLC or another player"),
+                            color = Palette.TextSecondary,
+                            fontFamily = Onest,
+                            fontSize = 12.sp
+                        )
+                    }
+                    Text(
+                        text = request.title,
+                        color = Palette.TextPrimary,
+                        fontFamily = Montserrat,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = if (compact) 24.sp else 30.sp,
+                        lineHeight = if (compact) 28.sp else 36.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = side)
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        contentPadding = PaddingValues(horizontal = side, vertical = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)
+                    ) {
+                        itemsIndexed(externalPlayers, key = { index, app -> "ext-$index-${app.packageName}" }) { index, app ->
+                            AudioChoiceRow(
+                                badge = app.label.take(1).uppercase(),
+                                title = app.label,
+                                detail = app.packageName,
+                                selected = externalPanelIndex == index,
+                                current = false,
+                                compact = compact,
+                                strings = s
+                            )
+                        }
+                        item(key = "ext-system") {
+                            AudioChoiceRow(
+                                badge = "…",
+                                title = s.t("Друг плеър (системен избор)", "Other player (system chooser)"),
+                                detail = s.t("Ако желаният плеър не е в списъка", "If your player is not listed above"),
+                                selected = externalPanelIndex == externalPlayers.size,
+                                current = false,
+                                compact = compact,
+                                strings = s
+                            )
+                        }
+                    }
+                    HintBar(
+                        items = listOf(
+                            "▲ ▼" to s.t("Избор", "Select"),
+                            "OK" to s.t("Отвори", "Open"),
                             "BACK" to s.t("Затвори", "Close")
                         ),
                         modifier = Modifier
