@@ -1,4 +1,4 @@
-# CineTrail TV 2.4.0
+# CineTrail TV 2.5.0
 
 **CineTrail TV** is an open-source Android TV application that turns IMDb movie trailers into a live TV channel, adds a huge movie library, and plays films through **Stremio / Nuvio addons** – a lightweight, TV-first alternative to Stremio.
 
@@ -6,13 +6,13 @@
 
 | | |
 |---|---|
-| **Download APK** | [`CineTrail-TV-2.4.0.apk`](CineTrail-TV-2.4.0.apk) (also in [`dist/`](dist/CineTrail-TV-2.4.0.apk)) |
-| **Version** | 2.4.0 (versionCode 6) |
+| **Download APK** | [`CineTrail-TV-2.5.0.apk`](CineTrail-TV-2.5.0.apk) (also in [`dist/`](dist/CineTrail-TV-2.5.0.apk)) |
+| **Version** | 2.5.0 (versionCode 7) |
 | **Package** | `com.cinetrail.tv` |
 | **Platform** | Android 7.0+ (API 24), optimised for Android TV / Google TV / TV boxes & D-pad remotes |
-| **Size** | ~40.2 MB (42,201,888 bytes) |
+| **Size** | ~40.2 MB (42,203,482 bytes) |
 | **Signature** | release keystore, APK Signature Scheme v2 + v3 |
-| **SHA-256** | `DFD283FFCF918297ADD4D6E1BA60392B22CFDD561EAFF0375D11F7D7D8E158E4` |
+| **SHA-256** | `43FD2C9E8A0240746A9C5AF134073ED8D8709AF78AF7E26AD024DD5795BF676E` |
 
 ---
 
@@ -25,7 +25,7 @@ CineTrail TV is a **Stremio / Nuvio alternative for Android TV**. It ships **no 
 - **Alternative to Stremio, built for the big screen:** D-pad-first UI, live trailer channel, profile-based settings, QR login, Stremio/Nuvio addon protocol.
 - **No bundled content:** the app contains zero pre-installed addons and hosts no copyrighted media. Everything you watch comes from the addons you choose.
 - **Works with Stremio and Nuvio addons:** catalogs, metadata, streams, subtitles and Live TV (`catalog`, `meta`, `stream`, `subtitles`, `tv` / `channel` resources), including Cinemeta, Torrentio, OpenSubtitles v3, Public Domain Movies, Famelack Live TV, Pluto TV, USA TV Next, or any manifest URL (`https://…/manifest.json`, `stremio://…`).
-- **The biggest trailer library:** a built-in IMDb programme turns official trailers into a 24/7 TV channel ordered **2026 → 1950** with auto-next, plus an endless **2,000,000+ movie IMDb catalog** and Cinemeta catalogs (Popular, Featured, New, genres, years) with infinite scrolling.
+- **The biggest trailer library – one single catalog:** a built-in IMDb programme turns official trailers into a 24/7 TV channel ordered **2026 → 1950** with auto-next, and the Library is **one giant IMDb catalog of 2,000,000+ films** with endless infinite scrolling (50 new films loaded automatically on every page), genre sections (All, Action, Adventure, Animation, Biography, Comedy, Crime, Documentary, Drama, Family, Fantasy, History, Horror, Music, Mystery, Romance, Sci-Fi, Sport, Thriller, War, Western) and IMDb title search. There are no duplicated shelves or extra catalogs in the Library.
 - **Built-in torrent streaming:** Torrentio `infoHash` streams are downloaded only for the selected file through bundled `libtorrent4j` and served to ExoPlayer via a local Range HTTP server – no external torrent client needed.
 - **Subtitles that actually show:** OpenSubtitles v3 with all 73 OpenSubtitles languages, automatic selection in the interface language, custom font size, text colour and manual sync delay (±0.25 s steps, like Stremio).
 - **37 interface languages:** Bulgarian and English native strings + 35 machine-translated UI dictionaries.
@@ -50,11 +50,11 @@ CineTrail TV is a **Stremio / Nuvio alternative for Android TV**. It ships **no 
 - Official IMDb trailers (HLS with MP4 fallback), newest year to oldest (2026 → 1950), up to 14 popular films per year, auto-next and loop, lower-third info, channel bug and clock.
 - On playback errors: MP4 fallback → fresh IMDb signed URL → next trailer. Exit dialog returns to the Library.
 
-**2. Library & catalogs like Stremio**
-- Cinemeta (or any catalog addon) rows appear **first** in the Library with a **MORE →** button in every category header and a "See all" tile at the end of each row.
-- Full-screen addon catalog browser: poster grid, manifest filters (genre/year), **endless scrolling** in 50-film pages via `skip` pagination.
-- Built-in shelves (Now on Air, year, Top Rated, genres) also have **MORE →** which opens the IMDb catalog pre-filtered (exact year, genre, top rated).
-- At the bottom of the Library: **"ALL FILMS FROM IMDb"** endless grid that automatically appends 50 more films while scrolling through the 2M+ IMDb catalog.
+**2. Library – one single giant catalog (2.5.0)**
+- The Library contains **only one catalog**: the full **2,000,000+ IMDb movie catalog**, with **endless infinite scrolling** – 50 new films are loaded automatically whenever you approach the bottom, so new titles keep appearing forever.
+- **Genre sections of the same catalog:** a chip row at the top lets you switch between *All*, Action, Adventure, Animation, Biography, Comedy, Crime, Documentary, Drama, Family, Fantasy, History, Horror, Music, Mystery, Romance, Sci-Fi, Sport, Thriller, War and Western – each genre is an endless list from the same giant IMDb catalog.
+- **Search inside the catalog:** the Search bar opens a title search across the whole IMDb catalog (empty query resets to all films); results also scroll endlessly.
+- No duplicated rows: earlier Cinemeta shelves, built-in year/Top Rated rows and extra catalogs are removed from the Library. Cinemeta and other addons still supply metadata, streams and subtitles for the films you open.
 
 **3. Stremio / Nuvio addons**
 - Install by URL or from the ready-made list; enable/disable/remove per profile.
@@ -66,13 +66,13 @@ CineTrail TV is a **Stremio / Nuvio alternative for Android TV**. It ships **no 
 - Custom subtitle overlay (SRT/VTT parser + Compose rendering): always visible above controls/buffering, independent of system locale; font size (4 levels), colour (6 colours) and sync delay adjustable in Settings → Subtitles and live in the player's SUBTITLES panel with ◀ ▶ (±0.25 s).
 
 **5. Installation**
-1. Copy `CineTrail-TV-2.4.0.apk` to your TV box (USB, network, Downloader, etc.).
+1. Copy `CineTrail-TV-2.5.0.apk` to your TV box (USB, network, Downloader, etc.).
 2. Allow installation from unknown sources.
 3. Open **CineTrail TV**, go to Settings → Addons and install Cinemeta, Torrentio, OpenSubtitles v3, etc. (or sign in with Stremio QR).
 
 Via ADB:
 ```powershell
-adb install -r CineTrail-TV-2.4.0.apk
+adb install -r CineTrail-TV-2.5.0.apk
 adb shell am start -n com.cinetrail.tv/.MainActivity
 ```
 
@@ -125,11 +125,11 @@ CineTrail TV is a personal, non-commercial, open-source project. It is **not aff
 - Официални IMDb трейлъри (HLS с MP4 fallback), от най-новата към най-старата година (2026 → 1950), до 14 популярни филма на година, автоматично следващ и цикъл, долна трета, канален bug и часовник.
 - При грешка: MP4 fallback → нов подписан линк от IMDb → следващ трейлър. Изходът връща в Библиотеката.
 
-**2. Библиотека и каталози като в Stremio**
-- Редовете на Cinemeta (или друга каталог добавка) са **първи** в Библиотеката, с бутон **ОЩЕ →** в заглавието на всяка категория и плочка „ВСИЧКИ →“ в края на реда.
-- Пълен екран за каталог на добавка: мрежа от постери, филтри от манифеста (жанр/година) и **безкрайно скролване** по 50 филма чрез `skip` пагинация.
-- Вградените категории (В ЕФИРА СЕГА, година, ТОП ОЦЕНЕНИ, жанрове) също имат **ОЩЕ →**, който отваря IMDb каталога предфилтриран (точна година, жанр, топ оценени).
-- В дъното на Библиотеката: **„ВСИЧКИ ФИЛМИ ОТ IMDB“** – безкрайна мрежа, която автоматично добавя по 50 нови филма при скрол из целия IMDb каталог (2 000 000+ заглавия).
+**2. Библиотека – само един огромен каталог (2.5.0)**
+- В Библиотеката има **само един каталог** – целият **IMDb каталог от 2 000 000+ филма** с **безкрайно скролване** – при приближаване към дъното автоматично се зареждат по 50 нови филма, така че постоянно излизат нови заглавия.
+- **Жанрови раздели от същия каталог:** лента с бутони в горната част превключва между *ВСИЧКИ*, Екшън, Приключение, Анимация, Биография, Комедия, Криминален, Документален, Драма, Семеен, Фентъзи, Исторически, Ужас, Музика, Мистерия, Романтика, Фантастика, Спорт, Трилър, Военен и Уестърн – всеки жанр е безкраен списък от същия голям IMDb каталог.
+- **Търсене в каталога:** бутонът „ТЪРСИ“ отваря търсене по заглавие из целия IMDb каталог (празно поле връща всички филми); резултатите също се скролват безкрайно.
+- Без дублиращи се редове: предишните Cinemeta рафтове, вградените години/ТОП ОЦЕНЕНИ и други каталози са премахнати от Библиотеката. Cinemeta и останалите добавки продължават да доставят метаданни, потоци и субтитри за отворените филми.
 
 **3. Stremio / Nuvio добавки**
 - Инсталиране по URL или от готов списък; включване/изключване/премахване за всеки профил.
@@ -141,13 +141,13 @@ CineTrail TV is a personal, non-commercial, open-source project. It is **not aff
 - Собствен субтитри слой (SRT/VTT парсер + Compose): винаги видим над контролите и буферирането, независимо от системния език; размер на шрифта (4 нива), цвят (6 цвята) и закъснение за синхронизация – в Настройки → Субтитри и на живо в панела СУБТИТРИ с ◀ ▶ (±0.25 сек).
 
 **5. Инсталация**
-1. Копирай `CineTrail-TV-2.4.0.apk` на телевизора/бокса (USB, мрежа, Downloader и др.).
+1. Копирай `CineTrail-TV-2.5.0.apk` на телевизора/бокса (USB, мрежа, Downloader и др.).
 2. Разреши инсталиране от неизвестни източници.
 3. Отвори **CineTrail TV** → Настройки → Добавки и инсталирай Cinemeta, Torrentio, OpenSubtitles v3 и др. (или влез със Stremio QR код).
 
 През ADB:
 ```powershell
-adb install -r CineTrail-TV-2.4.0.apk
+adb install -r CineTrail-TV-2.5.0.apk
 adb shell am start -n com.cinetrail.tv/.MainActivity
 ```
 

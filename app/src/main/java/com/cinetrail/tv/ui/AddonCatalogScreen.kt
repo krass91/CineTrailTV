@@ -386,7 +386,7 @@ private fun AddonFilterRow(
 }
 
 @Composable
-private fun CatalogChip(
+internal fun CatalogChip(
     text: String,
     selected: Boolean,
     height: Dp,

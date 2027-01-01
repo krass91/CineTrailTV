@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -191,62 +192,19 @@ fun LibraryScreen(
 
     BackHandler(onBack = onBack)
 
-    val addonShelves by addonViewModel.addonShelves.collectAsStateWithLifecycle()
+    // ONE catalog only: the full 2,000,000+ IMDb catalog with endless scrolling and genre sections.
     val libraryCatalog by viewModel.libraryCatalog.collectAsStateWithLifecycle()
-    val currentFilm = state.currentFilm
-    val shelves = remember(films, currentFilm?.id, s.language) { buildShelves(films, currentFilm, s) }
-    val newestLoadedYear = films.first().year
-    val oldestLoadedYear = films.last().year
-
-    val rows = remember(shelves, addonShelves, s.language) {
-        val builtRows = shelves.map { LibraryRow.BuiltIn(it) }
-        val addonRows = addonShelves.shelves.map { LibraryRow.Addon(it) }
-        // Catalog addons (Cinemeta, etc.) are the default catalog rows, exactly like Stremio's
-        // board: Popular / Featured / New … come right under the quick actions, followed by the
-        // built-in IMDb shelves as a fallback / extra rows.
-        val addonBlock = when {
-            addonRows.isNotEmpty() -> addonRows
-            addonShelves.loading -> listOf(LibraryRow.AddonLoading)
-            else -> emptyList()
-        }
-        listOf(LibraryRow.ChannelHero, LibraryRow.QuickActions) + addonBlock + builtRows
-    }
-
-    // Resolve initial focus from the last focused poster (built-in or addon shelf).
-    val storedKey = viewModel.libraryFocusShelfKey
-    val storedItemId = viewModel.libraryFocusFilmId
-    val builtTargetShelf = shelves.firstOrNull { it.key == storedKey }
-    val addonTargetShelf = addonShelves.shelves.firstOrNull { it.key == storedKey }
-    val fallbackRowIndex = rows.indexOfFirst { it is LibraryRow.ChannelHero }.coerceAtLeast(0)
-    val targetRowIndex = when {
-        builtTargetShelf != null ->
-            rows.indexOfFirst { it is LibraryRow.BuiltIn && it.shelf.key == builtTargetShelf.key }.takeIf { it >= 0 } ?: fallbackRowIndex
-        addonTargetShelf != null ->
-            rows.indexOfFirst { it is LibraryRow.Addon && it.shelf.key == addonTargetShelf.key }.takeIf { it >= 0 } ?: fallbackRowIndex
-        else -> fallbackRowIndex
-    }
-    val targetItemIndex = when (val row = rows.getOrNull(targetRowIndex)) {
-        is LibraryRow.BuiltIn -> storedItemId?.let { id -> row.shelf.films.indexOfFirst { it.id == id } }?.takeIf { it >= 0 } ?: 0
-        is LibraryRow.Addon -> storedItemId?.let { id -> row.shelf.items.indexOfFirst { it.id == id } }?.takeIf { it >= 0 } ?: 0
-        else -> 0
-    }
-    val targetItemId: String? = when (val row = rows.getOrNull(targetRowIndex)) {
-        is LibraryRow.BuiltIn -> row.shelf.films.getOrNull(targetItemIndex)?.id
-        is LibraryRow.Addon -> row.shelf.items.getOrNull(targetItemIndex)?.id
-        else -> null
-    }
-
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = targetRowIndex)
+    val listState = rememberLazyListState()
     val targetFocus = remember { FocusRequester() }
     var initialFocusDone by remember { mutableStateOf(false) }
+    var searchDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        viewModel.loadMoreYears(3)
         viewModel.startLibraryCatalog()
     }
 
-    // Focus the channel hero (or the restored poster) once the lazy list has actually been laid out.
-    LaunchedEffect(targetRowIndex, rows.size) {
+    // Focus the channel hero once the lazy list has been laid out.
+    LaunchedEffect(Unit) {
         var attempts = 0
         while (!initialFocusDone && attempts < 24) {
             delay(160)
@@ -257,12 +215,6 @@ fun LibraryScreen(
         if (!initialFocusDone) initialFocusDone = true
     }
 
-    LaunchedEffect(Unit) {
-        if (addonShelves.shelves.isEmpty() && addonShelves.errors.isNotEmpty()) {
-            addonViewModel.refreshAddonShelves()
-        }
-    }
-
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -271,7 +223,6 @@ fun LibraryScreen(
         val compact = maxHeight < 600.dp
         val side = if (compact) 34.dp else 52.dp
         val top = if (compact) 20.dp else 32.dp
-        val posterWidth = if (compact) 136.dp else 168.dp
         val gridColumns = if (compact) 6 else 8
         val catalogChunks = remember(libraryCatalog.films, gridColumns) {
             libraryCatalog.films.chunked(gridColumns)
@@ -303,10 +254,14 @@ fun LibraryScreen(
                 )
                 Spacer(Modifier.weight(1f))
                 Text(
-                    text = s.t(
-                        "${films.size} филма  •  ${state.loadedYears.size} год.  •  $newestLoadedYear → $oldestLoadedYear",
-                        "${films.size} films  •  ${state.loadedYears.size} yrs  •  $newestLoadedYear → $oldestLoadedYear"
-                    ),
+                    text = if (libraryCatalog.genre != null || libraryCatalog.query.isNotBlank()) {
+                        s.t(
+                            "IMDb каталог  •  ${libraryCatalog.films.size} заредени",
+                            "IMDb catalog  •  ${libraryCatalog.films.size} loaded"
+                        )
+                    } else {
+                        s.t("IMDb каталог  •  2 000 000+ филма", "IMDb catalog  •  2,000,000+ films")
+                    },
                     color = Palette.TextSecondary,
                     fontFamily = Onest,
                     fontSize = 12.sp,
@@ -321,135 +276,46 @@ fun LibraryScreen(
                     .weight(1f),
                 contentPadding = PaddingValues(top = if (compact) 2.dp else 6.dp, bottom = if (compact) 12.dp else 20.dp)
             ) {
-                itemsIndexed(
-                    items = rows,
-                    key = { _, row ->
-                        when (row) {
-                            LibraryRow.ChannelHero -> "channel-hero"
-                            LibraryRow.QuickActions -> "quick-actions"
-                            is LibraryRow.BuiltIn -> row.shelf.key
-                            is LibraryRow.Addon -> row.shelf.key
-                            LibraryRow.AddonLoading -> "addon-shelves-loading"
-                        }
-                    }
-                ) { rowIndex, row ->
-                    when (row) {
-                        LibraryRow.ChannelHero -> ChannelHeroCard(
-                            compact = compact,
-                            side = side,
-                            strings = s,
-                            focusRequester = if (rowIndex == targetRowIndex) targetFocus else null,
-                            onFocused = { initialFocusDone = true },
-                            onClick = onOpenChannel
-                        )
-
-                        LibraryRow.QuickActions -> LibraryQuickActions(
-                            compact = compact,
-                            side = side,
-                            strings = s,
-                            onOpenImdbCatalog = onOpenImdbCatalog,
-                            onOpenLiveTv = onOpenLiveTv,
-                            onOpenSettings = onOpenSettings
-                        )
-
-                        is LibraryRow.BuiltIn -> {
-                            val shelf = row.shelf
-                            ShelfRow(
-                                shelf = shelf,
-                                currentFilmId = currentFilm?.id,
-                                compact = compact,
-                                posterWidth = posterWidth,
-                                side = side,
-                                targetFilmId = if (rowIndex == targetRowIndex) targetItemId else null,
-                                targetFilmIndex = targetItemIndex,
-                                targetFocus = targetFocus,
-                                onOpenDetails = { film ->
-                                    viewModel.onLibraryFocus(shelf.key, film.id)
-                                    onOpenDetails(film)
-                                },
-                                onPosterFocused = { film ->
-                                    viewModel.onLibraryFocus(shelf.key, film.id)
-                                    if (rowIndex == targetRowIndex && film.id == targetItemId) initialFocusDone = true
-                                    if (rowIndex >= rows.lastIndex - 2) {
-                                        val latest = viewModel.uiState.value
-                                        if (!latest.allYearsLoaded && !latest.loadingMore) viewModel.loadMoreYears(3)
-                                    }
-                                },
-                                onSeeAll = {
-                                    val filter = when {
-                                        shelf.key.startsWith("year-") ->
-                                            ImdbCatalogFilter(year = shelf.key.removePrefix("year-").toIntOrNull())
-                                        shelf.key == "top-rated" ->
-                                            ImdbCatalogFilter(sort = ImdbCatalogSort.TOP_RATED)
-                                        shelf.key.startsWith("genre-") ->
-                                            ImdbCatalogFilter(genre = shelf.key.removePrefix("genre-"))
-                                        else -> ImdbCatalogFilter()
-                                    }
-                                    onOpenImdbCatalogWithFilter(filter)
-                                }
-                            )
-                        }
-
-                        is LibraryRow.Addon -> {
-                            val shelf = row.shelf
-                            AddonShelfRow(
-                                shelf = shelf,
-                                compact = compact,
-                                posterWidth = posterWidth,
-                                side = side,
-                                targetItemId = if (rowIndex == targetRowIndex) targetItemId else null,
-                                targetItemIndex = targetItemIndex,
-                                targetFocus = targetFocus,
-                                strings = s,
-                                onClick = { preview ->
-                                    viewModel.onLibraryFocus(shelf.key, preview.id)
-                                    onOpenAddonDetails(preview)
-                                },
-                                onFocused = { preview ->
-                                    viewModel.onLibraryFocus(shelf.key, preview.id)
-                                    if (rowIndex == targetRowIndex && preview.id == targetItemId) initialFocusDone = true
-                                },
-                                onSeeAll = {
-                                    onOpenAddonCatalog(shelf.addonId, shelf.catalogType, shelf.catalogId, shelf.title)
-                                }
-                            )
-                        }
-
-                        LibraryRow.AddonLoading -> AddonShelvesLoadingRow(side, compact, s)
-                    }
-                }
-
-                item(key = "library-footer") {
-                    LibraryFooter(
-                        allLoaded = state.allYearsLoaded,
-                        loading = state.loadingMore,
-                        error = state.loadMoreError,
-                        newestYear = newestLoadedYear,
-                        oldestYear = state.oldestYear,
+                item(key = "channel-hero") {
+                    ChannelHeroCard(
                         compact = compact,
                         side = side,
-                        onLoadMore = {
-                            if (!state.allYearsLoaded && !state.loadingMore) viewModel.loadMoreYears(4)
-                        }
+                        strings = s,
+                        focusRequester = targetFocus,
+                        onFocused = { initialFocusDone = true },
+                        onClick = onOpenChannel
                     )
                 }
 
-                // Endless full IMDb catalog inside the Library: all 2,000,000+ movies, 50 more
-                // films are appended automatically as you scroll near the bottom.
-                item(key = "library-imdb-catalog-title") {
-                    LibraryImdbCatalogHeader(
-                        count = libraryCatalog.films.size,
+                item(key = "quick-actions") {
+                    LibraryQuickActions(
                         compact = compact,
                         side = side,
-                        strings = s
+                        strings = s,
+                        onOpenLiveTv = onOpenLiveTv,
+                        onOpenSettings = onOpenSettings
                     )
                 }
+
+                item(key = "library-catalog-toolbar") {
+                    LibraryCatalogToolbar(
+                        state = libraryCatalog,
+                        compact = compact,
+                        side = side,
+                        strings = s,
+                        onSearchClick = { searchDialog = true },
+                        onSelectGenre = { genre -> viewModel.setLibraryCatalogGenre(genre) }
+                    )
+                }
+
                 itemsIndexed(
                     items = catalogChunks,
                     key = { index, chunk -> "lib-imdb-row-$index-${chunk.firstOrNull()?.id ?: index}" }
                 ) { rowIndex, chunk ->
                     if (rowIndex >= catalogChunks.lastIndex - 2 && libraryCatalog.hasMore) {
-                        LaunchedEffect(catalogChunks.size) { viewModel.loadMoreLibraryCatalog() }
+                        LaunchedEffect(catalogChunks.size, libraryCatalog.genre, libraryCatalog.query) {
+                            viewModel.loadMoreLibraryCatalog()
+                        }
                     }
                     Row(
                         modifier = Modifier
@@ -480,6 +346,7 @@ fun LibraryScreen(
                         }
                     }
                 }
+
                 item(key = "library-imdb-catalog-footer") {
                     LibraryImdbCatalogFooter(
                         state = libraryCatalog,
@@ -494,10 +361,9 @@ fun LibraryScreen(
 
             HintBar(
                 items = listOf(
-                    "◀ ▶" to s.t("Поредица", "Row"),
-                    "▲ ▼" to s.t("Каталози", "Catalogs"),
+                    "▲ ▼ ◀ ▶" to s.t("Навигация", "Navigate"),
                     "OK" to s.t("Информация", "Details"),
-                    "BACK" to s.t("Към ефира", "Back to channel")
+                    "BACK" to s.t("Изход", "Exit")
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -505,6 +371,140 @@ fun LibraryScreen(
                     .padding(horizontal = side, vertical = if (compact) 9.dp else 12.dp)
             )
         }
+
+        if (searchDialog) {
+            InputDialog(
+                title = s.t("Търсене в IMDb каталога", "Search the IMDb catalog"),
+                message = s.t(
+                    "Търси по заглавие в целия IMDb каталог (2 000 000+ филма). Остави полето празно и натисни „Търси“, за да покажеш всички филми.",
+                    "Search by title across the whole IMDb catalog (2,000,000+ films). Leave the field empty and press \"Search\" to show all films."
+                ),
+                initial = libraryCatalog.query,
+                placeholder = s.t("Име на филм…", "Film title…"),
+                confirmLabel = s.t("ТЪРСИ", "SEARCH"),
+                cancelLabel = s.t("ОТКАЗ", "CANCEL"),
+                allowEmpty = true,
+                onConfirm = { query ->
+                    searchDialog = false
+                    viewModel.searchLibraryCatalog(query)
+                },
+                onCancel = { searchDialog = false }
+            )
+        }
+    }
+}
+
+@Composable
+private fun LibraryCatalogToolbar(
+    state: com.cinetrail.tv.LibraryCatalogUiState,
+    compact: Boolean,
+    side: androidx.compose.ui.unit.Dp,
+    strings: Strings,
+    onSearchClick: () -> Unit,
+    onSelectGenre: (String?) -> Unit
+) {
+    val chipHeight = if (compact) 38.dp else 44.dp
+    Column(modifier = Modifier.fillMaxWidth()) {
+        LibraryImdbCatalogHeader(
+            count = state.films.size,
+            compact = compact,
+            side = side,
+            strings = strings
+        )
+        // Search inside the big catalog.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = side),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CatalogSearchButton(
+                query = state.query,
+                compact = compact,
+                strings = strings,
+                onClick = onSearchClick
+            )
+            if (state.genre != null) {
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = strings.t("Жанр: ", "Genre: ") + localizedGenre(state.genre, strings.language),
+                    color = Palette.GoldLight,
+                    fontFamily = Onest,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 12.sp,
+                    maxLines = 1
+                )
+            }
+        }
+        Spacer(Modifier.height(if (compact) 8.dp else 11.dp))
+        // Genre sections of the same catalog.
+        LazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = side, vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            item(key = "lib-genre-all") {
+                CatalogChip(
+                    text = strings.t("ВСИЧКИ", "ALL"),
+                    selected = state.genre == null,
+                    height = chipHeight,
+                    onClick = { onSelectGenre(null) }
+                )
+            }
+            items(GENRE_SHELF_ORDER, key = { "lib-genre-$it" }) { genre ->
+                CatalogChip(
+                    text = localizedGenre(genre, strings.language),
+                    selected = state.genre == genre,
+                    height = chipHeight,
+                    onClick = { onSelectGenre(genre) }
+                )
+            }
+        }
+        Spacer(Modifier.height(if (compact) 8.dp else 12.dp))
+    }
+}
+
+@Composable
+private fun CatalogSearchButton(
+    query: String,
+    compact: Boolean,
+    strings: Strings,
+    onClick: () -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        modifier = Modifier
+            .height(if (compact) 38.dp else 44.dp)
+            .widthIn(max = 520.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .clip(shape)
+            .background(if (focused) Palette.SurfaceHigh else Color(0xFF0D0F16))
+            .border(if (focused) 2.dp else 1.dp, if (focused) Palette.Gold else Color(0xFF242836), shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = strings.t("ТЪРСИ", "SEARCH"),
+            color = Palette.Gold,
+            fontFamily = Onest,
+            fontWeight = FontWeight.Bold,
+            fontSize = 11.sp,
+            letterSpacing = 1.1.sp
+        )
+        Spacer(Modifier.width(10.dp))
+        Box(Modifier.width(1.dp).height(15.dp).background(Color.White.copy(alpha = 0.18f)))
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = query.ifBlank { strings.t("Търси филм в целия IMDb каталог…", "Search a film in the whole IMDb catalog…") },
+            color = if (query.isBlank()) Palette.TextTertiary else Palette.TextPrimary,
+            fontFamily = Onest,
+            fontWeight = if (query.isBlank()) FontWeight.Normal else FontWeight.SemiBold,
+            fontSize = if (compact) 12.sp else 13.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -1452,7 +1452,6 @@ private fun LibraryQuickActions(
     compact: Boolean,
     side: androidx.compose.ui.unit.Dp,
     strings: Strings,
-    onOpenImdbCatalog: () -> Unit,
     onOpenLiveTv: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
@@ -1462,13 +1461,6 @@ private fun LibraryQuickActions(
             .padding(start = side, end = side, top = if (compact) 4.dp else 6.dp, bottom = if (compact) 10.dp else 14.dp),
         horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 12.dp)
     ) {
-        LibraryQuickButton(
-            title = strings.t("IMDb КАТАЛОГ", "IMDb CATALOG"),
-            subtitle = strings.t("2 000 000+ филма", "2,000,000+ films"),
-            compact = compact,
-            modifier = Modifier.weight(1f),
-            onClick = onOpenImdbCatalog
-        )
         LibraryQuickButton(
             title = "LIVE TV",
             subtitle = strings.t("Канали от добавки", "Addon channels"),

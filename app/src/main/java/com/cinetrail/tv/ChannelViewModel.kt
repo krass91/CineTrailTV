@@ -59,7 +59,11 @@ data class LibraryCatalogUiState(
     val films: List<Film> = emptyList(),
     val hasMore: Boolean = true,
     val endCursor: String? = null,
-    val error: String? = null
+    val error: String? = null,
+    /** Genre section of the single big IMDb catalog ("Action", "Drama", …) or null for all. */
+    val genre: String? = null,
+    /** Free-text search inside the big IMDb catalog. */
+    val query: String = ""
 )
 
 class ChannelViewModel(application: Application) : AndroidViewModel(application) {
@@ -308,6 +312,44 @@ class ChannelViewModel(application: Application) : AndroidViewModel(application)
         if (!current.started && !current.loading) loadLibraryCatalogPage(reset = true)
     }
 
+    /** Switches the single Library catalog to a genre section (or all genres when null). */
+    fun setLibraryCatalogGenre(genre: String?) {
+        val current = _libraryCatalog.value
+        if (current.genre == genre && current.films.isNotEmpty()) return
+        libraryCatalogJob?.cancel()
+        _libraryCatalog.value = current.copy(
+            genre = genre,
+            started = true,
+            loading = true,
+            loadingMore = false,
+            films = emptyList(),
+            hasMore = true,
+            endCursor = null,
+            error = null
+        )
+        loadLibraryCatalogPage(reset = true)
+    }
+
+    /** Searches by title inside the big IMDb catalog (resets to all genres, endless results). */
+    fun searchLibraryCatalog(query: String) {
+        val clean = query.trim()
+        val current = _libraryCatalog.value
+        if (current.query == clean && current.genre == null && current.films.isNotEmpty()) return
+        libraryCatalogJob?.cancel()
+        _libraryCatalog.value = current.copy(
+            query = clean,
+            genre = null,
+            started = true,
+            loading = true,
+            loadingMore = false,
+            films = emptyList(),
+            hasMore = true,
+            endCursor = null,
+            error = null
+        )
+        loadLibraryCatalogPage(reset = true)
+    }
+
     fun loadMoreLibraryCatalog() {
         val current = _libraryCatalog.value
         if (current.loading || current.loadingMore || !current.hasMore) return
@@ -326,7 +368,7 @@ class ChannelViewModel(application: Application) : AndroidViewModel(application)
         libraryCatalogJob?.cancel()
         _libraryCatalog.update {
             if (reset) {
-                it.copy(started = true, loading = true, loadingMore = false, films = emptyList(), hasMore = true, endCursor = null, error = null)
+                it.copy(loading = true, loadingMore = false, error = null)
             } else {
                 it.copy(loadingMore = true, error = null)
             }
@@ -334,7 +376,11 @@ class ChannelViewModel(application: Application) : AndroidViewModel(application)
         libraryCatalogJob = viewModelScope.launch {
             try {
                 val page = catalog.searchCatalog(
-                    ImdbCatalogFilter(sort = ImdbCatalogSort.POPULAR),
+                    ImdbCatalogFilter(
+                        query = before.query,
+                        genre = before.genre,
+                        sort = ImdbCatalogSort.POPULAR
+                    ),
                     after = if (reset) null else before.endCursor,
                     pageSize = 50
                 )
